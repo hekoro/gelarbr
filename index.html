@@ -380,7 +380,7 @@ details[open] summary{margin-bottom:14px}
 const DEFAULTS = {
   inst:100, help:50, km:1.8, scaf4:400, scaf7:700, diff1:150, diff2:300,
   loss:10, iso:10, cable:9, drain:4, bracket:50, cons:60,
-  tax:15, lmin:300, minm:15, sugm:30, valid:7,
+  tax:15, matmk:55, lmin:300, minm:15, sugm:30, valid:7,
   name:"GelarBR", slogan:"Solução em Climatização", cnpj:"57.924.883/0001-43", razao:"Gelar BR Instalações e Manutenções Ltda", phone:"(12) 98888-1411", email:"grupogelarbr@gmail.com", site:"@gelarbr", addr:"Rua Alfredo Ramos, 377 - Centro, Jacareí - SP, CEP 12308-420",
   pay:"PIX, dinheiro ou cartão.", warranty:"90 dias de garantia do serviço de instalação.",
   nr35:"Nossos profissionais possuem certificado válido de NR-35 para serviços em altura.",
@@ -410,7 +410,7 @@ const f2 = v => v.toLocaleString("pt-BR",{maximumFractionDigits:2});
 const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 
 let cfg = load();
-cfg.tax = 15; // imposto de serviço fixo em 15%
+cfg.tax = 15; cfg.matmk = 55; cfg.sugm = 39; // regras fixas: imposto 15% s/ mão de obra, material +55%, margem sugerida 39%
 function load(){
   try{
     const s = JSON.parse(localStorage.getItem(KEY));
@@ -495,8 +495,9 @@ function calc(){
 
   const matCost = mat.reduce((s,i)=>s+i.v,0), labCost = lab.reduce((s,i)=>s+i.v,0), cost = matCost+labCost;
   const tax = num(cfg.tax)/100, minm = num(cfg.minm)/100, sugm = num(cfg.sugm)/100, lmin = num(cfg.lmin);
-  const byPct = mg => (1-tax-mg) > 0.01 ? cost/(1-tax-mg) : NaN;
-  const byFloor = (1-tax) > 0.01 ? (cost+lmin)/(1-tax) : NaN;
+  const Mshow = matCost * (1 + num(cfg.matmk)/100); // material como aparece pro cliente
+  const byPct = mg => { const d = 1/(1+tax) - mg; return d > 0.01 ? (cost - tax*Mshow/(1+tax))/d : NaN; };
+  const byFloor = (cost+lmin)*(1+tax) - tax*Mshow;
   const pctMin = byPct(minm);
   const min = Math.max(pctMin, byFloor);
   const floorWins = byFloor >= pctMin;
@@ -507,7 +508,7 @@ function calc(){
   const diffSel = +$("diff").value || 0;
   const diff = diffSel===1 ? num(cfg.diff1) : diffSel===2 ? num(cfg.diff2) : 0;
   const diffName = ["Simples","Intermediária","Complexa"][diffSel] || "Simples";
-  const profitAt = p => p - cost - p*tax;
+  const profitAt = p => p - cost - tax*Math.max(0, p-Mshow)/(1+tax);
 
   $("minValue").textContent = isFinite(min) ? brl(min+scaf+diff) : "Revise %";
   $("minEach").textContent = (q>1 && isFinite(min) ? `${brl((min+scaf+diff)/q)} por aparelho · ${q} aparelhos` : `${cap.name} · ${f2(m)} m de tubulação`) + ` · ${diffName.toLowerCase()}` + (scaf>0 ? ` · com andaime` : "");
@@ -519,7 +520,7 @@ function calc(){
   rows.push(`<tr class="grp"><td>Mão de obra</td><td>${brl(labCost)}</td></tr>`, ...lab.map(row));
   rows.push(`<tr class="sum"><td>Custo total</td><td>${brl(cost)}</td></tr>`);
   if(isFinite(min)){
-    rows.push(`<tr><td>Impostos (${cfg.tax}%)</td><td>${brl(min*tax)}</td></tr>`);
+    rows.push(`<tr><td>Impostos (${cfg.tax}% s/ mão de obra)</td><td>${brl(tax*Math.max(0,min-Mshow)/(1+tax))}</td></tr>`);
     rows.push(`<tr><td>Lucro da empresa<small>${(profitAt(min)/min*100).toLocaleString("pt-BR",{maximumFractionDigits:1})}% do valor</small></td><td>${brl(profitAt(min))}</td></tr>`);
   }
   if(diff>0) rows.push(`<tr><td>Dificuldade ${esc(diffName.toLowerCase())}<small>somado ao valor final</small></td><td>${brl(diff)}</td></tr>`);
@@ -537,9 +538,9 @@ function calc(){
   else { pill.className="pill ok"; pill.textContent=`Lucro ${brl(profit)}`; }
   $("finalHint").textContent = (fpEl.value.trim()==="" ? `Em branco usa o preço sugerido (margem ${cfg.sugm}%): ${brl(sugT)}.` : `Preço sugerido: ${brl(sugT)}.`) + (scaf>0 ? ` Inclui ${brl(scaf)} de andaime.` : "") + (diff>0 ? ` Inclui ${brl(diff)} de dificuldade ${diffName.toLowerCase()}.` : "");
   // O que o cliente vê: material pelo custo, andaime, impostos sobre o total e o restante como mão de obra
-  const taxOut = finalP * tax;
-  const matOut = matCost;
-  const labOut = Math.max(0, finalP - taxOut - matOut - scaf);
+  const matOut = Mshow;
+  const labOut = Math.max(0, (finalP - matOut - scaf)/(1+tax));
+  const taxOut = labOut * tax;
   const kmCost = travelV;
   const travelOut = Math.min(kmCost, labOut);
   $("outMat").textContent = brl(matOut);
@@ -556,7 +557,7 @@ function calc(){
 
   $("cuNote").textContent = `Neste orçamento: ${f2(kgEach*q)} kg de cobre = ${brl(kgEach*cu*q)}. Cada R$ 1,00 a mais no kg aumenta o mínimo em ${brl(kgEach*q/(floorWins?(1-tax):(1-tax-minm)))}.`;
 
-  Q = {cap, m, q, min:minT, sug:sugT, cu, mat, lab, matCost, labCost, cost, finalP, matOut, labOut, taxOut, travelOut, scaf, scafName, diff, diffName, diffSel, per, withHelp, km, drainM};
+  Q = {cap, m, q, min:minT, sug:sugT, cu, mat: mat.map(i=>({...i, v:i.v*(1+num(cfg.matmk)/100)})), lab, matCost, labCost, cost, finalP, matOut, labOut, taxOut, travelOut, scaf, scafName, diff, diffName, diffSel, per, withHelp, km, drainM};
 }
 
 function client(){
