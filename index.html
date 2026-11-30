@@ -410,7 +410,7 @@ const f2 = v => v.toLocaleString("pt-BR",{maximumFractionDigits:2});
 const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 
 let cfg = load();
-cfg.tax = 15; cfg.matmk = 55; cfg.sugm = 39; // regras fixas: imposto 15% s/ mão de obra, material +55%, margem sugerida 39%
+cfg.tax = 15; cfg.matmk = 45; cfg.sugm = 39; // regras fixas: imposto 15% s/ mão de obra, material +45%, margem sugerida 39%
 function load(){
   try{
     const s = JSON.parse(localStorage.getItem(KEY));
@@ -547,7 +547,7 @@ function calc(){
   $("outLab").textContent = brl(labOut);
   $("outScafBox").hidden = !(scaf>0);
   $("outScaf").textContent = brl(scaf);
-  $("outTaxLbl").textContent = `Impostos (${f2(num(cfg.tax))}%)`;
+  $("outTaxLbl").textContent = "Impostos";
   $("outTax").textContent = brl(taxOut);
   $("mbarVal").textContent = brl(finalP);
   const mp = $("mbarPill");
@@ -587,7 +587,7 @@ function quoteText(){
     o.scaf>0 ? `${o.scafName}: ${brl(o.scaf)}` : null,
     o.diffSel>0 ? `Serviço de dificuldade ${o.diffName.toLowerCase()} (incluso na mão de obra)` : null,
     `Mão de obra: ${brl(o.labOut)}`,
-    `Impostos (${f2(num(cfg.tax))}%): ${brl(o.taxOut)}`,
+    `Impostos: ${brl(o.taxOut)}`,
     `Total: ${brl(o.finalP)}`,
     ``,
     cfg.pay ? `Pagamento: ${cfg.pay}` : null,
@@ -782,7 +782,7 @@ function buildPdf(){
   item(`Instalação por técnico${o.withHelp?" com ajudante":""}${o.diffSel>0?` · serviço ${o.diffSel===2?"complexo":"intermediário"}`:""}`, `${f2(o.per)} ${o.per===1?"período":"períodos"}`, o.labOut - o.travelOut);
   item("Vácuo, teste de vazamento e partida do aparelho", "incluso");
   if(o.travelOut>0) item("Deslocamento até o local", "ida e volta", o.travelOut);
-  group(`Impostos (${f2(num(cfg.tax))}%)`, o.taxOut);
+  group("Impostos", o.taxOut);
   doc.setDrawColor(...P.LINE); doc.setLineWidth(0.4); doc.line(L, y, R, y);
   y += 5;
 
