@@ -235,7 +235,7 @@ details[open] summary{margin-bottom:14px}
               <option value="km">Outra cidade (por km)</option>
             </select>
           </label>
-          <label id="kmBox" style="display:none">Distância (km, só ida)
+          <label>Distância (km, só ida)
             <input id="km" type="number" inputmode="decimal" step="1" min="0" value="12" data-stp="5">
           </label>
           <label>Períodos de trabalho
@@ -488,7 +488,7 @@ function calc(){
   const ps = per===1 ? "período" : "períodos";
   lab.push({t:"Instalador", d:`${f2(per)} ${ps} × ${brl(num(cfg.inst))}`, v:per*num(cfg.inst)});
   if(withHelp) lab.push({t:"Ajudante", d:`${f2(per)} ${ps} × ${brl(num(cfg.help))}`, v:per*num(cfg.help)});
-  const zone=$("zone").value; $("kmBox").style.display = zone==="km" ? "" : "none";
+  const zone=$("zone").value; { const kb=$("km").closest(".lbl, label"); if(kb) kb.style.display = zone==="km" ? "" : "none"; }
   const travelV = zone==="km" ? (km>0 ? km*2*num(cfg.km) : 0) : num(zone);
   if(travelV>0) lab.push({t:"Deslocamento", d: zone==="km" ? `${f2(km*2)} km ida e volta × ${brl(num(cfg.km))}` : $("zone").selectedOptions[0].text.split(" – ")[0], v:travelV});
 
