@@ -1,4 +1,10 @@
-<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font:14px system-ui,sans-serif}img{max-width:100%}[hidden]{display:none!important}</style></head><body><title>GelarBR Orçamento</title>
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font:14px system-ui,sans-serif}img{max-width:100%}[hidden]{display:none!important}.tabs{display:flex;gap:8px;margin:0 0 16px}
+.tabs button{flex:1;padding:12px 10px;border-radius:12px;border:1px solid var(--line, #2a3a5a);background:transparent;color:inherit;font-weight:600;font-size:1rem;cursor:pointer}
+.tabs button.on{background:var(--blue, #3b82f6);color:#fff;border-color:transparent}
+.valor-only{display:none}
+body.mode-valor .valor-only{display:block}
+body.mode-valor .full-only{display:none !important}
+</style></head><body><title>GelarBR Orçamento</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
@@ -154,9 +160,15 @@ details[open] summary{margin-bottom:14px}
 </div>
 
 <div class="inner">
+  <div class="tabs" id="modeTabs"><button type="button" data-mode="full" class="on">Orçamento completo</button><button type="button" data-mode="valor">Orçamento por valor</button></div>
   <div class="grid">
     <div class="col">
 
+      <section class="valor-only">
+        <h2>Valor da instalação</h2>
+        <div class="cu-row"><div class="cu-input"><span>R$</span><input id="valorTotal" type="number" inputmode="decimal" step="10" min="0" placeholder="950"></div></div>
+        <p class="note">Digite o valor total combinado. O app divide entre material, mão de obra e impostos para o PDF.</p>
+      </section>
       <section>
         <h2>Cliente</h2>
         <div class="fields">
@@ -280,7 +292,7 @@ details[open] summary{margin-bottom:14px}
         </details>
       </section>
 
-      <section>
+      <section class="full-only">
         <details id="cfgBox">
           <summary>Tabela de custos da Gelar</summary>
           <div class="cfg-sub" style="margin-top:0">Mão de obra</div>
@@ -326,23 +338,23 @@ details[open] summary{margin-bottom:14px}
 
     <div class="col">
       <section class="result" aria-live="polite">
-        <div class="result-head">
+        <div class="result-head full-only">
           <div class="min-label">Valor mínimo da instalação</div>
           <div class="min-value" id="minValue">R$ 0</div>
           <div class="min-each" id="minEach"></div>
           <div class="why" id="minWhy"></div>
         </div>
         <div class="result-body">
-          <table><tbody id="breakdown"></tbody></table>
+          <table class="full-only"><tbody id="breakdown"></tbody></table>
 
           <div class="final">
             <div class="final-row">
-              <label>Valor para o cliente (R$)
+              <label class="full-only">Valor para o cliente (R$)
                 <input id="finalPrice" type="number" inputmode="decimal" step="10" min="0" placeholder="">
               </label>
               <span class="pill ok" id="finalPill"></span>
             </div>
-            <div class="note" id="finalHint" style="margin:0"></div>
+            <div class="note" id="finalHint" data-x="1" class="full-only" style="margin:0"></div>
             <div class="split">
               <div><span>Material</span><b id="outMat"></b></div>
               <div><span>Mão de obra</span><b id="outLab"></b></div>
@@ -358,7 +370,7 @@ details[open] summary{margin-bottom:14px}
           </div>
         </div>
       </section>
-      <section class="copper" style="margin-top:16px">
+      <section class="copper full-only" style="margin-top:16px">
         <h2>Preço do cobre hoje</h2>
         <div class="cu-row">
           <div class="cu-input"><span>R$</span><input id="cuPrice" type="number" inputmode="decimal" step="0.01" min="0" value="130.00" aria-label="Preço do cobre em reais por quilo"></div>
@@ -509,7 +521,7 @@ function calc(){
   const diffSel = +$("diff").value || 0;
   const diff = diffSel===1 ? num(cfg.diff1) : diffSel===2 ? num(cfg.diff2) : 0;
   const diffName = ["Simples","Intermediária","Complexa"][diffSel] || "Simples";
-  const profitAt = p => p - cost - tax*Math.max(0, p-Mshow)/(1+tax);
+  const profitAt = p => { const M = Math.min(Mshow, p*0.5); return p - cost - tax*Math.max(0, p-M)/(1+tax); };
 
   $("minValue").textContent = isFinite(min) ? brl(min+scaf+diff) : "Revise %";
   $("minEach").textContent = (q>1 && isFinite(min) ? `${brl((min+scaf+diff)/q)} por aparelho · ${q} aparelhos` : `${cap.name} · ${f2(m)} m de tubulação`) + ` · ${diffName.toLowerCase()}` + (scaf>0 ? ` · com andaime` : "");
@@ -539,7 +551,8 @@ function calc(){
   else { pill.className="pill ok"; pill.textContent=`Lucro ${brl(profit)}`; }
   $("finalHint").textContent = (fpEl.value.trim()==="" ? `Em branco usa o preço sugerido (margem ${cfg.sugm}%): ${brl(sugT)}.` : `Preço sugerido: ${brl(sugT)}.`) + (scaf>0 ? ` Inclui ${brl(scaf)} de andaime.` : "") + (diff>0 ? ` Inclui ${brl(diff)} de dificuldade ${diffName.toLowerCase()}.` : "");
   // O que o cliente vê: material pelo custo, andaime, impostos sobre o total e o restante como mão de obra
-  const matOut = Mshow;
+  const matCap = Mshow > 0 ? Math.min(1, Math.max(0, finalP - scaf)*0.5 / Mshow) : 1; // material no maximo 50% do valor
+  const matOut = Mshow * matCap;
   const labOut = Math.max(0, (finalP - matOut - scaf)/(1+tax));
   const taxOut = labOut * tax;
   const kmCost = travelV;
@@ -558,7 +571,7 @@ function calc(){
 
   $("cuNote").textContent = `Neste orçamento: ${f2(kgEach*q)} kg de cobre = ${brl(kgEach*cu*q)}. Cada R$ 1,00 a mais no kg aumenta o mínimo em ${brl(kgEach*q/(floorWins?(1-tax):(1-tax-minm)))}.`;
 
-  Q = {cap, m, q, min:minT, sug:sugT, cu, mat: mat.map(i=>({...i, v:mkOf(i)})), lab, matCost, labCost, cost, finalP, matOut, labOut, taxOut, travelOut, scaf, scafName, diff, diffName, diffSel, per, withHelp, km, drainM};
+  Q = {cap, m, q, min:minT, sug:sugT, cu, mat: mat.map(i=>({...i, v:mkOf(i)*matCap})), lab, matCost, labCost, cost, finalP, matOut, labOut, taxOut, travelOut, scaf, scafName, diff, diffName, diffSel, per, withHelp, km, drainM};
 }
 
 function client(){
@@ -934,5 +947,16 @@ $("cliCep").addEventListener("input", async e=>{
 });
 loadDraft();
 calc();
+// Abas: completo x por valor
+function setMode(m){
+  document.body.classList.toggle("mode-valor", m==="valor");
+  document.querySelectorAll("#modeTabs button").forEach(b=>b.classList.toggle("on", b.dataset.mode===m));
+  try{ localStorage.setItem("gelar-mode", m); }catch(_){}
+  if(m==="valor") $("valorTotal").value = $("finalPrice").value;
+}
+document.querySelectorAll("#modeTabs button").forEach(b=>b.addEventListener("click", ()=>setMode(b.dataset.mode)));
+$("valorTotal").addEventListener("input", e=>{ $("finalPrice").value = e.target.value; $("finalPrice").dispatchEvent(new Event("input",{bubbles:true})); });
+let _m = "full"; try{ _m = localStorage.getItem("gelar-mode") || "full"; }catch(_){}
+setMode(_m);
 </script>
 </body></html>
