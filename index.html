@@ -156,14 +156,6 @@ details[open] summary{margin-bottom:14px}
 <div class="inner">
   <div class="grid">
     <div class="col">
-      <section class="copper">
-        <h2>Preço do cobre hoje</h2>
-        <div class="cu-row">
-          <div class="cu-input"><span>R$</span><input id="cuPrice" type="number" inputmode="decimal" step="0.01" min="0" value="130.00" aria-label="Preço do cobre em reais por quilo"></div>
-          <div class="cu-unit">por kg de tubo</div>
-        </div>
-        <p class="note" id="cuNote"></p>
-      </section>
 
       <section>
         <h2>Cliente</h2>
@@ -366,6 +358,14 @@ details[open] summary{margin-bottom:14px}
           </div>
         </div>
       </section>
+      <section class="copper" style="margin-top:16px">
+        <h2>Preço do cobre hoje</h2>
+        <div class="cu-row">
+          <div class="cu-input"><span>R$</span><input id="cuPrice" type="number" inputmode="decimal" step="0.01" min="0" value="130.00" aria-label="Preço do cobre em reais por quilo"></div>
+          <div class="cu-unit">por kg de tubo</div>
+        </div>
+        <p class="note" id="cuNote"></p>
+      </section>
     </div>
   </div>
 </div>
@@ -380,7 +380,7 @@ details[open] summary{margin-bottom:14px}
 const DEFAULTS = {
   inst:100, help:50, km:1.8, scaf4:400, scaf7:700, diff1:150, diff2:300,
   loss:10, iso:10, cable:9, drain:4, bracket:50, cons:60,
-  tax:6, lmin:300, minm:15, sugm:30, valid:7,
+  tax:15, lmin:300, minm:15, sugm:30, valid:7,
   name:"GelarBR", slogan:"Solução em Climatização", cnpj:"57.924.883/0001-43", razao:"Gelar BR Instalações e Manutenções Ltda", phone:"(12) 98888-1411", email:"grupogelarbr@gmail.com", site:"@gelarbr", addr:"Rua Alfredo Ramos, 377 - Centro, Jacareí - SP, CEP 12308-420",
   pay:"PIX, dinheiro ou cartão.", warranty:"90 dias de garantia do serviço de instalação.",
   nr35:"Nossos profissionais possuem certificado válido de NR-35 para serviços em altura.",
@@ -410,6 +410,7 @@ const f2 = v => v.toLocaleString("pt-BR",{maximumFractionDigits:2});
 const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 
 let cfg = load();
+cfg.tax = 15; // imposto de serviço fixo em 15%
 function load(){
   try{
     const s = JSON.parse(localStorage.getItem(KEY));
