@@ -506,11 +506,12 @@ function calc(){
   if(travelV>0) lab.push({t:"Deslocamento", d: zone==="km" ? `${f2(km*2)} km ida e volta × ${brl(num(cfg.km))}` : $("zone").selectedOptions[0].text.split(" – ")[0], v:travelV});
 
   const matCost = mat.reduce((s,i)=>s+i.v,0), labCost = lab.reduce((s,i)=>s+i.v,0), cost = matCost+labCost;
-  const tax = num(cfg.tax)/100, minm = num(cfg.minm)/100, sugm = num(cfg.sugm)/100, lmin = num(cfg.lmin);
+  const V = document.body.classList.contains("mode-valor"); // aproximacao: 15% s/ mao de obra; detalhado: 4% da nota
+  const tax = V ? num(cfg.tax)/100 : 0.04, minm = num(cfg.minm)/100, sugm = num(cfg.sugm)/100, lmin = num(cfg.lmin);
   const mkOf = i => { const v = i.v*(1+(document.body.classList.contains("mode-valor") ? num(cfg.matmk) : 0)/100); if(i.t==="Suporte da condensadora"){ const un = num(cfg.bracket)>0 ? i.v/num(cfg.bracket) : 1; return Math.min(v, Math.max(i.v, 55*un)); } return v; }; // suporte no maximo R$ 55 por unidade
   const Mshow = mat.reduce((s,i)=>s+mkOf(i),0); // material como aparece pro cliente
-  const byPct = mg => { const d = 1/(1+tax) - mg; return d > 0.01 ? (cost - tax*Mshow/(1+tax))/d : NaN; };
-  const byFloor = (cost+lmin)*(1+tax) - tax*Mshow;
+  const byPct = mg => { if(!V){ const d0 = 1-tax-mg; return d0 > 0.01 ? cost/d0 : NaN; } const d = 1/(1+tax) - mg; return d > 0.01 ? (cost - tax*Mshow/(1+tax))/d : NaN; };
+  const byFloor = V ? (cost+lmin)*(1+tax) - tax*Mshow : (cost+lmin)/(1-tax);
   const pctMin = byPct(minm);
   const min = Math.max(pctMin, byFloor);
   const floorWins = byFloor >= pctMin;
@@ -521,7 +522,7 @@ function calc(){
   const diffSel = +$("diff").value || 0;
   const diff = diffSel===1 ? num(cfg.diff1) : diffSel===2 ? num(cfg.diff2) : 0;
   const diffName = ["Simples","Intermediária","Complexa"][diffSel] || "Simples";
-  const profitAt = p => { const M = Math.min(Mshow, p*0.5); return p - cost - tax*Math.max(0, p-M)/(1+tax); };
+  const profitAt = p => { if(!V) return p - cost - p*tax; const M = Math.min(Mshow, p*0.5); return p - cost - tax*Math.max(0, p-M)/(1+tax); };
 
   $("minValue").textContent = isFinite(min) ? brl(min+scaf+diff) : "Revise %";
   $("minEach").textContent = (q>1 && isFinite(min) ? `${brl((min+scaf+diff)/q)} por aparelho · ${q} aparelhos` : `${cap.name} · ${f2(m)} m de tubulação`) + ` · ${diffName.toLowerCase()}` + (scaf>0 ? ` · com andaime` : "");
@@ -533,7 +534,7 @@ function calc(){
   rows.push(`<tr class="grp"><td>Mão de obra</td><td>${brl(labCost)}</td></tr>`, ...lab.map(row));
   rows.push(`<tr class="sum"><td>Custo total</td><td>${brl(cost)}</td></tr>`);
   if(isFinite(min)){
-    rows.push(`<tr><td>Impostos (${cfg.tax}% s/ mão de obra)</td><td>${brl(tax*Math.max(0,min-Mshow)/(1+tax))}</td></tr>`);
+    rows.push(`<tr><td>Impostos (${V ? cfg.tax+"% s/ mão de obra" : "4% da nota"})</td><td>${brl(V ? tax*Math.max(0,min-Mshow)/(1+tax) : min*tax)}</td></tr>`);
     rows.push(`<tr><td>Lucro da empresa<small>${(profitAt(min)/min*100).toLocaleString("pt-BR",{maximumFractionDigits:1})}% do valor</small></td><td>${brl(profitAt(min))}</td></tr>`);
   }
   if(diff>0) rows.push(`<tr><td>Dificuldade ${esc(diffName.toLowerCase())}<small>somado ao valor final</small></td><td>${brl(diff)}</td></tr>`);
@@ -554,7 +555,8 @@ function calc(){
   const matCap = Mshow > 0 ? Math.min(1, Math.max(0, finalP - scaf)*0.5 / Mshow) : 1; // material no maximo 50% do valor
   const matItems = mat.map(i=>({...i, v:Math.round(mkOf(i)*matCap)}));
   const matOut = matItems.reduce((a,i)=>a+i.v,0);
-  const labOut = Math.max(0, Math.round((finalP - matOut - scaf)/(1+tax)));
+  const taxD = Math.round(finalP*tax);
+  const labOut = V ? Math.max(0, Math.round((finalP - matOut - scaf)/(1+tax))) : Math.max(0, finalP - matOut - scaf - taxD);
   const taxOut = Math.max(0, finalP - matOut - scaf - labOut);
   const kmCost = travelV;
   const travelOut = Math.min(kmCost, labOut);
