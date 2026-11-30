@@ -300,6 +300,23 @@ details[open] summary{margin-bottom:14px}
           </div>
         </details>
       </section>
+      <section>
+        <h2>Serviços adicionais</h2>
+        <div class="fields">
+          <label>Inclui lavagem?
+            <select id="wash"><option value="0">Não</option><option value="1">Sim</option></select>
+          </label>
+          <label>Valor da lavagem (R$)
+            <input id="washVal" type="number" inputmode="decimal" step="10" min="0" placeholder="0">
+          </label>
+          <label class="wide">Outros adicionais (descrição)
+            <input id="addDesc" type="text" placeholder="Ex.: ponto elétrico">
+          </label>
+          <label>Valor dos adicionais (R$)
+            <input id="addVal" type="number" inputmode="decimal" step="10" min="0" placeholder="0">
+          </label>
+        </div>
+      </section>
 
       <section class="full-only">
         <details id="cfgBox">
@@ -421,7 +438,7 @@ const BUILTIN_LOGO = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAYIAAAFMCAYA
 const KEY = "gelar-orcamento-v3";
 const DRAFT = KEY + "-draft";
 const PT_EXTRA = 250; // custo extra do piso-teto (tirantes + suporte da evaporadora) por aparelho
-const DRAFT_IDS = ["cuPrice","cliName","cliPhone","cliDoc","cliCep","cliNum","cliAddr","cliCity","cliEmail","zone","tipo","pump","cap","meters","qty","drain","km","periods","extra","scaf","diff","obs","finalPrice"];
+const DRAFT_IDS = ["cuPrice","cliName","cliPhone","cliDoc","cliCep","cliNum","cliAddr","cliCity","cliEmail","zone","tipo","pump","wash","washVal","addDesc","addVal","cap","meters","qty","drain","km","periods","extra","scaf","diff","obs","finalPrice"];
 const numFields = ["inst","help","km","scaf4","scaf7","diff1","diff2","loss","iso","cable","drain","bracket","cons","tax","lmin","minm","sugm","valid"];
 const strFields = ["name","razao","slogan","cnpj","phone","email","site","addr","pay","warranty","nr35"];
 
@@ -554,8 +571,14 @@ function calc(){
   $("breakdown").innerHTML = rows.join("");
 
   const fpEl = $("finalPrice");
+  const btu = parseInt(String(cap.name||"").replace(/\D/g,""))||0;
+  const washOn = $("wash").value==="1", washAuto = btu>0 && btu<=18000; // lavagem: R$ 250 ate 18 mil BTU; acima, valor digitado
+  { const wb=$("washVal").closest(".lbl, label"); if(wb) wb.style.display = (washOn && !washAuto) ? "" : "none"; }
+  const wash = washOn ? (washAuto ? 250*q : num($("washVal").value)) : 0;
+  const adds = num($("addVal").value), addsDesc = $("addDesc").value.trim();
+  const addTot = wash + adds;
   const pump = num($("pump").value), pumpLab = pump > 0 ? 200 : 0; // bomba: R$ 950 de produto + R$ 200 de mão de obra
-  const sugT = Math.ceil((sug + scaf + diff + pump + pumpLab)/10)*10, minT = min + scaf + diff + pump + pumpLab; // sugerido redondo (multiplo de 10)
+  const sugT = Math.ceil((sug + scaf + diff + pump + pumpLab + addTot)/10)*10, minT = min + scaf + diff + pump + pumpLab + addTot; // sugerido redondo (multiplo de 10)
   fpEl.placeholder = isFinite(sugT) ? sugT.toFixed(2) : "";
   const finalP = fpEl.value.trim()==="" ? sugT : num(fpEl.value);
   const profit = profitAt(finalP - scaf - pump);
@@ -564,7 +587,7 @@ function calc(){
   else { pill.className="pill ok"; pill.textContent=`Lucro ${brl(profit)}`; }
   $("finalHint").textContent = (fpEl.value.trim()==="" ? `Em branco usa o preço sugerido (margem ${cfg.sugm}%): ${brl(sugT)}.` : `Preço sugerido: ${brl(sugT)}.`) + (scaf>0 ? ` Inclui ${brl(scaf)} de andaime.` : "") + (diff>0 ? ` Inclui ${brl(diff)} de dificuldade ${diffName.toLowerCase()}.` : "");
   // O que o cliente vê: material pelo custo, andaime, impostos sobre o total e o restante como mão de obra
-  const matCap = Mshow > 0 ? Math.min(1, Math.max(0, finalP - scaf - pump)*0.5 / Mshow) : 1; // material no maximo 50% do valor
+  const matCap = Mshow > 0 ? Math.min(1, Math.max(0, finalP - scaf - pump - addTot)*0.5 / Mshow) : 1; // material no maximo 50% do valor
   const matItems = mat.map(i=>({...i, v:Math.round(mkOf(i)*matCap)}));
   if(pump>0) matItems.push({t:"Bomba de dreno", c:"1 un.", d:"", v:pump});
   const matOut = matItems.reduce((a,i)=>a+i.v,0);
@@ -587,7 +610,7 @@ function calc(){
 
   $("cuNote").textContent = `Neste orçamento: ${f2(kgEach*q)} kg de cobre = ${brl(kgEach*cu*q)}. Cada R$ 1,00 a mais no kg aumenta o mínimo em ${brl(kgEach*q/(floorWins?(1-tax):(1-tax-minm)))}.`;
 
-  Q = {tipo:$("tipo").value, cap, m, q, min:minT, sug:sugT, cu, mat: matItems, lab, matCost, labCost, cost, finalP, matOut, labOut, taxOut, travelOut, scaf, scafName, diff, diffName, diffSel, per, withHelp, km, drainM};
+  Q = {tipo:$("tipo").value, wash, adds, addsDesc, addTot, cap, m, q, min:minT, sug:sugT, cu, mat: matItems, lab, matCost, labCost, cost, finalP, matOut, labOut, taxOut, travelOut, scaf, scafName, diff, diffName, diffSel, per, withHelp, km, drainM};
 }
 
 function client(){
@@ -809,9 +832,11 @@ function buildPdf(){
   o.mat.forEach(i => item(i.t, i.c, i.v));
   if(o.scaf>0){ group(o.scafName, o.scaf); zebra = false; }
   group("Mão de obra", o.labOut); zebra = false;
-  item(`Instalação por técnico${o.withHelp?" com ajudante":""}${o.diffSel>0?` · serviço ${o.diffSel===2?"complexo":"intermediário"}`:""}`, `${f2(o.per)} ${o.per===1?"período":"períodos"}`, o.labOut - o.travelOut);
+  item(`Instalação por técnico${o.withHelp?" com ajudante":""}${o.diffSel>0?` · serviço ${o.diffSel===2?"complexo":"intermediário"}`:""}`, `${f2(o.per)} ${o.per===1?"período":"períodos"}`, o.labOut - o.travelOut - (o.addTot||0));
   item("Vácuo, teste de vazamento e partida do aparelho", "incluso");
   if(o.travelOut>0) item("Deslocamento até o local", "ida e volta", o.travelOut);
+  if(o.wash>0) item("Lavagem / higienização", "", o.wash);
+  if(o.adds>0) item(o.addsDesc || "Serviços adicionais", "", o.adds);
   group("Impostos", o.taxOut);
   doc.setDrawColor(...P.LINE); doc.setLineWidth(0.4); doc.line(L, y, R, y);
   y += 5;
