@@ -390,7 +390,7 @@ details[open] summary{margin-bottom:14px}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script>
 const DEFAULTS = {
-  inst:100, help:50, km:1.8, scaf4:400, scaf7:700, diff1:150, diff2:300,
+  inst:100, help:50, km:1.8, scaf4:400, scaf7:700, diff1:250, diff2:450,
   loss:10, iso:10, cable:9, drain:4, bracket:50, cons:60,
   tax:15, matmk:55, lmin:300, minm:15, sugm:30, valid:7,
   name:"GelarBR", slogan:"Solução em Climatização", cnpj:"57.924.883/0001-43", razao:"Gelar BR Instalações e Manutenções Ltda", phone:"(12) 98888-1411", email:"grupogelarbr@gmail.com", site:"@gelarbr", addr:"Rua Alfredo Ramos, 377 - Centro, Jacareí - SP, CEP 12308-420",
@@ -422,7 +422,7 @@ const f2 = v => v.toLocaleString("pt-BR",{maximumFractionDigits:2});
 const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 
 let cfg = load();
-cfg.tax = 15; cfg.matmk = 45; cfg.sugm = 39; // regras fixas: imposto 15% s/ mão de obra, material +45%, margem sugerida 39%
+cfg.tax = 15; cfg.matmk = 45; cfg.sugm = 39; cfg.diff1 = 250; cfg.diff2 = 450; // regras fixas: imposto 15% s/ mão de obra, material +45%, margem sugerida 39%
 function load(){
   try{
     const s = JSON.parse(localStorage.getItem(KEY));
