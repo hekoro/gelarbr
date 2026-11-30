@@ -495,7 +495,8 @@ function calc(){
 
   const matCost = mat.reduce((s,i)=>s+i.v,0), labCost = lab.reduce((s,i)=>s+i.v,0), cost = matCost+labCost;
   const tax = num(cfg.tax)/100, minm = num(cfg.minm)/100, sugm = num(cfg.sugm)/100, lmin = num(cfg.lmin);
-  const Mshow = matCost * (1 + num(cfg.matmk)/100); // material como aparece pro cliente
+  const mkOf = i => { const v = i.v*(1+num(cfg.matmk)/100); if(i.t==="Suporte da condensadora"){ const un = num(cfg.bracket)>0 ? i.v/num(cfg.bracket) : 1; return Math.min(v, Math.max(i.v, 55*un)); } return v; }; // suporte no maximo R$ 55 por unidade
+  const Mshow = mat.reduce((s,i)=>s+mkOf(i),0); // material como aparece pro cliente
   const byPct = mg => { const d = 1/(1+tax) - mg; return d > 0.01 ? (cost - tax*Mshow/(1+tax))/d : NaN; };
   const byFloor = (cost+lmin)*(1+tax) - tax*Mshow;
   const pctMin = byPct(minm);
@@ -557,7 +558,7 @@ function calc(){
 
   $("cuNote").textContent = `Neste orçamento: ${f2(kgEach*q)} kg de cobre = ${brl(kgEach*cu*q)}. Cada R$ 1,00 a mais no kg aumenta o mínimo em ${brl(kgEach*q/(floorWins?(1-tax):(1-tax-minm)))}.`;
 
-  Q = {cap, m, q, min:minT, sug:sugT, cu, mat: mat.map(i=>({...i, v:i.v*(1+num(cfg.matmk)/100)})), lab, matCost, labCost, cost, finalP, matOut, labOut, taxOut, travelOut, scaf, scafName, diff, diffName, diffSel, per, withHelp, km, drainM};
+  Q = {cap, m, q, min:minT, sug:sugT, cu, mat: mat.map(i=>({...i, v:mkOf(i)})), lab, matCost, labCost, cost, finalP, matOut, labOut, taxOut, travelOut, scaf, scafName, diff, diffName, diffSel, per, withHelp, km, drainM};
 }
 
 function client(){
