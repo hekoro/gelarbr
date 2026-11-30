@@ -160,7 +160,7 @@ details[open] summary{margin-bottom:14px}
 </div>
 
 <div class="inner">
-  <div class="tabs" id="modeTabs"><button type="button" data-mode="full" class="on">Orçamento completo</button><button type="button" data-mode="valor">Orçamento por valor</button></div>
+  <div class="tabs" id="modeTabs"><button type="button" data-mode="full" class="on">Orçamento detalhado</button><button type="button" data-mode="valor">Orçamento por aproximação</button></div>
   <div class="grid">
     <div class="col">
 
@@ -507,7 +507,7 @@ function calc(){
 
   const matCost = mat.reduce((s,i)=>s+i.v,0), labCost = lab.reduce((s,i)=>s+i.v,0), cost = matCost+labCost;
   const tax = num(cfg.tax)/100, minm = num(cfg.minm)/100, sugm = num(cfg.sugm)/100, lmin = num(cfg.lmin);
-  const mkOf = i => { const v = i.v*(1+num(cfg.matmk)/100); if(i.t==="Suporte da condensadora"){ const un = num(cfg.bracket)>0 ? i.v/num(cfg.bracket) : 1; return Math.min(v, Math.max(i.v, 55*un)); } return v; }; // suporte no maximo R$ 55 por unidade
+  const mkOf = i => { const v = i.v*(1+(document.body.classList.contains("mode-valor") ? num(cfg.matmk) : 0)/100); if(i.t==="Suporte da condensadora"){ const un = num(cfg.bracket)>0 ? i.v/num(cfg.bracket) : 1; return Math.min(v, Math.max(i.v, 55*un)); } return v; }; // suporte no maximo R$ 55 por unidade
   const Mshow = mat.reduce((s,i)=>s+mkOf(i),0); // material como aparece pro cliente
   const byPct = mg => { const d = 1/(1+tax) - mg; return d > 0.01 ? (cost - tax*Mshow/(1+tax))/d : NaN; };
   const byFloor = (cost+lmin)*(1+tax) - tax*Mshow;
@@ -542,7 +542,7 @@ function calc(){
   $("breakdown").innerHTML = rows.join("");
 
   const fpEl = $("finalPrice");
-  const sugT = sug + scaf + diff, minT = min + scaf + diff;
+  const sugT = Math.ceil((sug + scaf + diff)/10)*10, minT = min + scaf + diff; // sugerido redondo (multiplo de 10)
   fpEl.placeholder = isFinite(sugT) ? sugT.toFixed(2) : "";
   const finalP = fpEl.value.trim()==="" ? sugT : num(fpEl.value);
   const profit = profitAt(finalP - scaf);
@@ -552,9 +552,10 @@ function calc(){
   $("finalHint").textContent = (fpEl.value.trim()==="" ? `Em branco usa o preço sugerido (margem ${cfg.sugm}%): ${brl(sugT)}.` : `Preço sugerido: ${brl(sugT)}.`) + (scaf>0 ? ` Inclui ${brl(scaf)} de andaime.` : "") + (diff>0 ? ` Inclui ${brl(diff)} de dificuldade ${diffName.toLowerCase()}.` : "");
   // O que o cliente vê: material pelo custo, andaime, impostos sobre o total e o restante como mão de obra
   const matCap = Mshow > 0 ? Math.min(1, Math.max(0, finalP - scaf)*0.5 / Mshow) : 1; // material no maximo 50% do valor
-  const matOut = Mshow * matCap;
-  const labOut = Math.max(0, (finalP - matOut - scaf)/(1+tax));
-  const taxOut = labOut * tax;
+  const matItems = mat.map(i=>({...i, v:Math.round(mkOf(i)*matCap)}));
+  const matOut = matItems.reduce((a,i)=>a+i.v,0);
+  const labOut = Math.max(0, Math.round((finalP - matOut - scaf)/(1+tax)));
+  const taxOut = Math.max(0, finalP - matOut - scaf - labOut);
   const kmCost = travelV;
   const travelOut = Math.min(kmCost, labOut);
   $("outMat").textContent = brl(matOut);
@@ -571,7 +572,7 @@ function calc(){
 
   $("cuNote").textContent = `Neste orçamento: ${f2(kgEach*q)} kg de cobre = ${brl(kgEach*cu*q)}. Cada R$ 1,00 a mais no kg aumenta o mínimo em ${brl(kgEach*q/(floorWins?(1-tax):(1-tax-minm)))}.`;
 
-  Q = {cap, m, q, min:minT, sug:sugT, cu, mat: mat.map(i=>({...i, v:mkOf(i)*matCap})), lab, matCost, labCost, cost, finalP, matOut, labOut, taxOut, travelOut, scaf, scafName, diff, diffName, diffSel, per, withHelp, km, drainM};
+  Q = {cap, m, q, min:minT, sug:sugT, cu, mat: matItems, lab, matCost, labCost, cost, finalP, matOut, labOut, taxOut, travelOut, scaf, scafName, diff, diffName, diffSel, per, withHelp, km, drainM};
 }
 
 function client(){
@@ -953,6 +954,7 @@ function setMode(m){
   document.querySelectorAll("#modeTabs button").forEach(b=>b.classList.toggle("on", b.dataset.mode===m));
   try{ localStorage.setItem("gelar-mode", m); }catch(_){}
   if(m==="valor") $("valorTotal").value = $("finalPrice").value;
+  calc();
 }
 document.querySelectorAll("#modeTabs button").forEach(b=>b.addEventListener("click", ()=>setMode(b.dataset.mode)));
 $("valorTotal").addEventListener("input", e=>{ $("finalPrice").value = e.target.value; $("finalPrice").dispatchEvent(new Event("input",{bubbles:true})); });
