@@ -27,6 +27,17 @@ body.tec-link #modeTabs{display:none !important}
 .tpsi input{flex:1;text-align:center;font-size:1.25rem;font-weight:700;height:46px}
 .tprog{height:10px;background:var(--line);border-radius:6px;overflow:hidden;margin-top:10px}
 .tprog i{display:block;height:100%;width:0;background:#1d7a4c;transition:width .2s}
+.tfotos{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.tfbtn{flex:1 1 30%;min-width:110px;padding:11px 6px;border-radius:10px;border:1.5px dashed var(--blue);background:var(--blue-soft);color:var(--blue);font-weight:600;font-size:.9rem;cursor:pointer}
+.tfbtn.has{border-style:solid;background:#e3f3ea;border-color:#1d7a4c;color:#1d7a4c}
+.tthumbs{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.tthumb{position:relative;width:72px;height:72px;border-radius:10px;overflow:hidden;border:1px solid var(--line);background:#eee}
+.tthumb img{width:100%;height:100%;object-fit:cover;display:block}
+.tthumb small{position:absolute;left:0;right:0;bottom:0;background:rgba(0,0,0,.55);color:#fff;font-size:.62rem;text-align:center;padding:1px 0}
+.tthumb button{position:absolute;top:2px;right:2px;width:22px;height:22px;border-radius:50%;border:0;background:rgba(0,0,0,.65);color:#fff;font-size:.8rem;line-height:22px;padding:0;cursor:pointer}
+.t-undo{display:none;position:fixed;right:16px;bottom:18px;z-index:60;padding:14px 20px;border-radius:999px;border:0;background:var(--navy);color:#fff;font-weight:700;font-size:1rem;box-shadow:0 6px 20px rgba(0,0,0,.25);cursor:pointer}
+body.mode-tec .t-undo.show{display:block}
+.tundo-card{background:transparent;border:0;color:var(--muted);text-decoration:underline;font-size:.85rem;padding:4px 0;cursor:pointer}
 .tall{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:4px 0 6px}
 .un-card{border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:12px 0;background:var(--surface)}
 .un-card > summary{cursor:pointer;padding:4px 0 10px;font-size:1rem}
@@ -221,6 +232,8 @@ details[open] summary{margin-bottom:14px}
   </section>
   <div id="tList"></div>
   <button type="button" class="btn-pdf" id="tSave" style="margin-top:12px">Salvar visita</button>
+  <input type="file" id="tFile" accept="image/*" style="display:none">
+  <button type="button" class="t-undo" id="tUndo">↶ Desfazer</button>
 </div>
 <div class="doc-panel contr-only">
   <section>
@@ -1322,6 +1335,7 @@ function renderRel(){
       '<label>Data<input type="date" '+A("data")+' value="'+escH(a.data)+'"></label>'+
       '<label>Situação'+selH(A("sit"), SITS, a.sit)+'</label>'+
       '<label class="wide">Atualização / observação (opcional)<textarea rows="2" '+A("obs")+'>'+escH(a.obs)+'</textarea></label>'+
+      (a.fotos ? '<div class="tthumbs" style="grid-column:1/-1">'+[["ap","Aparelho"],["amb","Ambiente"]].filter(([t])=>a.fotos[t]).map(([t,l])=>'<a class="tthumb" href="'+fotoUrl(a.fotos[t])+'" target="_blank"><img src="'+fotoUrl(a.fotos[t])+'" alt=""><small>'+l+'</small></a>').join("")+(a.fotos.prob||[]).map(n=>'<a class="tthumb" href="'+fotoUrl(n)+'" target="_blank"><img src="'+fotoUrl(n)+'" alt=""><small>Problema</small></a>').join("")+'</div>' : '')+
       '</div></div>';
   }).join("");
 }
@@ -1471,6 +1485,8 @@ function buildLaudo(){
   st.y+=22; pdfFooter(st); return st.doc;
 }
 const SITTXT = {"Manutenção OK":"Funcionando normalmente. Manutenção preventiva realizada.", "Higienização realizada":"Funcionando normalmente. Higienização realizada.", "Precisa de limpeza":"Necessita de limpeza/higienização.", "Equipamento sem gás":"Equipamento sem gás. Necessário localizar vazamento e recarregar.", "Vazamento de gás":"Vazamento de gás identificado. Necessário reparo.", "Dreno entupido":"Dreno entupido. Necessário desobstruir.", "Ruído anormal":"Ruído anormal. Recomenda-se verificação.", "Não liga":"Equipamento não liga. Necessário diagnóstico.", "Não gela":"Equipamento não está gelando. Necessário diagnóstico."};
+const FOTO_CACHE = {};
+async function preloadRelFotos(){ const names=[]; LD.rel.forEach(a=>{ if(a.fotos) (a.fotos.prob||[]).forEach(n=>names.push(n)); }); for(const n of names){ if(FOTO_CACHE[n]) continue; try{ const b=await (await fetch(fotoUrl(n))).blob(); FOTO_CACHE[n]=await new Promise(r=>{ const fr=new FileReader(); fr.onload=()=>r(fr.result); fr.readAsDataURL(b); }); }catch(_){} } }
 function buildRelat(){
   const st=pdfNew(); pdfHeader(st, "RELATÓRIO DE MANUTENÇÃO", "Referente a "+($("rRef").value||""));
   pdfPara(st, "Condições dos aparelhos de ar-condicionado – Referente a "+($("rRef").value||""), {bold:true, fs:12, color:C_BLUE, gap:2});
@@ -1483,6 +1499,11 @@ function buildRelat(){
     pdfKV(st, "Cliente", g.k || $("rNome").value); pdfKV(st, "Endereço", g.k ? (LD.relEnd[g.k]||"") : $("rEnd").value); st.y+=2;
     pdfTable(st, cols, g.items.map(a=>[a.sala||"—", a.marca||"—", a.btu, a.psi||"—", a.gas, fmtD(a.data), String(a.obs||"").trim() || (SITTXT[a.sit] || a.sit)]), {fs:9, red:(ri,ci)=>ci===6 && !isOk(g.items[ri]), after:7});
   });
+  const probs=LD.rel.filter(a=>a.fotos && (a.fotos.prob||[]).length);
+  if(probs.length){ pdfSection(st, "Registro fotográfico dos problemas encontrados");
+    probs.forEach(a=>{ pdfEnsure(st, 70); pdfPara(st, (a.unid? a.unid+" – ":"")+(a.sala||"Aparelho")+": "+(String(a.obs||"").trim() || SITTXT[a.sit] || a.sit), {bold:true, fs:9.5, gap:2});
+      let x=st.M; const w=56, h=42; a.fotos.prob.forEach((n,i)=>{ const d=FOTO_CACHE[n]; if(!d) return; if(x+w>st.W-st.M+0.1){ x=st.M; st.y+=h+3; pdfEnsure(st,h+4); } try{ st.doc.addImage(d, "JPEG", x, st.y, w, h); }catch(_){} x+=w+4; });
+      st.y+=h+6; }); }
   pdfSection(st, "Observações importantes");
   pdfPara(st, "•  Recomenda-se a realização das manutenções indicadas na coluna de atualizações das tabelas acima.", {indent:2, gap:1.5});
   pdfPara(st, "•  É importante manter a manutenção regular para garantir a eficiência e a durabilidade dos equipamentos.", {indent:2, gap:6});
@@ -1512,7 +1533,7 @@ function buildLav(){
 function safeName(v){ return String(v||"cliente").replace(/[\\/:*?"<>|]+/g,"").slice(0,60); }
 $("lPdf").addEventListener("click", ()=>{ if(!window.jspdf){ toast("O gerador de PDF não carregou. Recarregue a página.", true); return; } if(!$("lNome").value.trim()){ toast("Preencha o nome do cliente.", true); $("lNome").focus(); return; } buildLaudo().save("Laudo técnico - "+safeName($("lNome").value)+".pdf"); toast("Laudo gerado."); });
 $("wPdf").addEventListener("click", ()=>{ if(!window.jspdf){ toast("O gerador de PDF não carregou. Recarregue a página.", true); return; } if(!$("wNome").value.trim()){ toast("Preencha o nome do cliente.", true); $("wNome").focus(); return; } const falta=LD.lav.some(a=>lavPrice(a)<=0); if(falta){ toast("Digite o valor da lavagem dos aparelhos acima de 18 mil BTU.", true); return; } buildLav().save("Orçamento de lavagem e higienização - "+safeName($("wNome").value)+".pdf"); toast("Orçamento de lavagem gerado."); });
-$("rPdf").addEventListener("click", ()=>{ if(!window.jspdf){ toast("O gerador de PDF não carregou. Recarregue a página.", true); return; } if(!$("rNome").value.trim()){ toast("Preencha o nome do cliente.", true); $("rNome").focus(); return; } buildRelat().save("Relatório de manutenção - "+safeName($("rNome").value)+".pdf"); toast("Relatório gerado."); });
+$("rPdf").addEventListener("click", async ()=>{ await preloadRelFotos(); if(!window.jspdf){ toast("O gerador de PDF não carregou. Recarregue a página.", true); return; } if(!$("rNome").value.trim()){ toast("Preencha o nome do cliente.", true); $("rNome").focus(); return; } buildRelat().save("Relatório de manutenção - "+safeName($("rNome").value)+".pdf"); toast("Relatório gerado."); });
 ldInit();
 
 // ===== Contratos (salvos no servidor) =====
@@ -1590,7 +1611,7 @@ $("ctRel").addEventListener("click", ()=>{ const c=ctRead(); if(!c.nome){ toast(
   $("rRef").value = $("ctMes").value;
   LD.relEnd={}; LD.rel=[];
   const vis=(c.visita && c.visita.mes===$("ctMes").value) ? c.visita : null;
-  c.unids.forEach((u,ui)=>{ const k=String(u.nome||"").trim(); if(k) LD.relEnd[k]=u.end||""; (u.aps||[]).forEach((a,ai)=>{ const x=(vis && vis.itens && vis.itens[ui+":"+ai]) || {}; LD.rel.push({unid:k, sala:a.amb, marca:a.marca, btu:a.btu, psi:(x.psi!=null && x.psi!=="" ? x.psi : (a.psi||"")), gas:a.gas, data:($("ctData").value||todayISO()), sit:(x.done && x.sit) || "Manutenção OK", obs:x.obs||""}); }); });
+  c.unids.forEach((u,ui)=>{ const k=String(u.nome||"").trim(); if(k) LD.relEnd[k]=u.end||""; (u.aps||[]).forEach((a,ai)=>{ const x=(vis && vis.itens && vis.itens[ui+":"+ai]) || {}; LD.rel.push({unid:k, sala:a.amb, marca:a.marca, btu:a.btu, psi:(x.psi!=null && x.psi!=="" ? x.psi : (a.psi||"")), gas:a.gas, data:($("ctData").value||todayISO()), sit:(x.done && x.sit) || "Manutenção OK", obs:x.obs||"", fotos:x.fotos||null}); }); });
   if(!LD.rel.length) LD.rel=[newRel()];
   renderRel(); ldSave(); setMode("relat"); window.scrollTo(0,0); toast("Relatório preenchido. Ajuste pressão e situação de cada aparelho."); });
 $("ctLaudo").addEventListener("click", ()=>{ const c=ctRead(); if(!c.nome){ toast("Preencha o nome do cliente.", true); return; }
@@ -1639,8 +1660,22 @@ function tCard(ui,ai){
   return '<div class="ap-card" id="tc-'+ui+'-'+ai+'" style="border:2px '+(st ? 'solid '+(st==="bad"?'var(--bad)':'#1d7a4c') : 'dashed var(--bad)')+'"><div class="ap-head"><b>'+escH(a.amb||"Aparelho "+(ai+1))+'</b><small style="color:var(--muted)">'+escH([a.marca, a.btu+" BTU", a.gas].filter(Boolean).join(" · "))+'</small>'+(st?'':'<span style="color:var(--bad);font-weight:700;font-size:.85rem;margin-left:auto">Falta conferir</span>')+'</div>'+
     '<div class="tbtns">'+B("ok","✓ OK")+B("lav","Lavado")+B("bad","Problema")+'</div>'+
     (st==="bad" ? '<div class="tchips">'+TPROB.map(p=>'<button type="button" class="tchip'+(x.sit===p?' on':'')+'" data-tprob="'+escH(p)+'" data-tk="'+k+'">'+escH(p)+'</button>').join("")+'</div><label class="lbl">Observação (opcional)<textarea rows="2" data-tk="'+k+'" data-tf="obs" placeholder="Ex.: dreno entupido dentro da parede">'+escH(x.obs||"")+'</textarea></label>' : '')+
-    '<div class="lbl" style="margin-top:8px">Pressão (PSI)<div class="tpsi"><button type="button" data-tpsi="-5" data-tk="'+k+'">−</button><input type="text" inputmode="decimal" data-tk="'+k+'" data-tf="psi" value="'+escH(psi)+'"><button type="button" data-tpsi="5" data-tk="'+k+'">+</button></div></div></div>';
+    '<div class="lbl" style="margin-top:8px">Pressão (PSI)<div class="tpsi"><button type="button" data-tpsi="-5" data-tk="'+k+'">−</button><input type="text" inputmode="decimal" data-tk="'+k+'" data-tf="psi" value="'+escH(psi)+'"><button type="button" data-tpsi="5" data-tk="'+k+'">+</button></div></div>'+
+    tFotosHtml(k, x, st==="bad")+
+    (st?'<button type="button" class="tundo-card" data-tclear="'+k+'">Desfazer este aparelho</button>':'')+'</div>';
 }
+function fotoUrl(n){ return "api-contratos.php?foto="+encodeURIComponent(n); }
+function tFotosHtml(k, x, bad){
+  const f=x.fotos||{}; const th=[];
+  if(f.ap) th.push(['ap',f.ap,"Aparelho",-1]); if(f.amb) th.push(['amb',f.amb,"Ambiente",-1]); (f.prob||[]).forEach((n,i)=>th.push(['prob',n,"Problema",i]));
+  return '<div class="tfotos">'+
+    '<button type="button" class="tfbtn'+(f.ap?' has':'')+'" data-tfoto="ap" data-tk="'+k+'">'+(f.ap?'✓ ':'+ ')+'Foto do aparelho</button>'+
+    '<button type="button" class="tfbtn'+(f.amb?' has':'')+'" data-tfoto="amb" data-tk="'+k+'">'+(f.amb?'✓ ':'+ ')+'Foto do ambiente</button>'+
+    (bad?'<button type="button" class="tfbtn'+((f.prob||[]).length?' has':'')+'" data-tfoto="prob" data-tk="'+k+'">+ Foto do problema'+((f.prob||[]).length?' ('+f.prob.length+')':'')+'</button>':'')+
+    '</div>'+(th.length?'<div class="tthumbs">'+th.map(([t,n,l,i])=>'<div class="tthumb"><img src="'+fotoUrl(n)+'" alt=""><small>'+l+'</small><button type="button" data-tfdel="'+t+':'+i+'" data-tk="'+k+'">×</button></div>').join("")+'</div>':'');
+}
+function tPush(){ TEC.hist=TEC.hist||[]; TEC.hist.push(JSON.stringify(TEC.v.itens)); if(TEC.hist.length>30) TEC.hist.shift(); $("tUndo").classList.add("show"); }
+function tShrink(file){ return new Promise((res,rej)=>{ const img=new Image(); const u=URL.createObjectURL(file); img.onload=()=>{ const M=1280, r=Math.min(1, M/Math.max(img.width,img.height)); const cv=document.createElement("canvas"); cv.width=Math.round(img.width*r); cv.height=Math.round(img.height*r); cv.getContext("2d").drawImage(img,0,0,cv.width,cv.height); URL.revokeObjectURL(u); res(cv.toDataURL("image/jpeg",0.72)); }; img.onerror=()=>{ URL.revokeObjectURL(u); rej(new Error("Não consegui abrir a foto.")); }; img.src=u; }); }
 function tRender(){
   const one=TEC.c.unids.length===1;
   $("tList").innerHTML = TEC.c.unids.map((u,ui)=>'<details class="un-card" id="tu-'+ui+'"'+(one?' open':'')+'><summary><b>'+escH(u.nome||TEC.c.nome)+'</b> · <span id="tsum-'+ui+'"></span></summary>'+(u.end?'<p class="note" style="margin:0 0 8px">'+escH(u.end)+'</p>':'')+
@@ -1650,7 +1685,7 @@ function tRender(){
 }
 function tLoad(){
   const c=CT.list.find(x=>x.id===$("tCt").value); if(!c){ TEC.c=null; $("tList").innerHTML=""; tMsg(""); $("tProg").style.width="0"; return; }
-  TEC.c=JSON.parse(JSON.stringify(c)); TEC.c.unids=ctUnits(TEC.c);
+  TEC.c=JSON.parse(JSON.stringify(c)); TEC.c.unids=ctUnits(TEC.c); TEC.hist=[]; $("tUndo").classList.remove("show");
   const mes=mesOf($("tData").value||todayISO()); let draft=null; try{ draft=JSON.parse(localStorage.getItem("gelar-tec-"+c.id)||"null"); }catch(_){}
   if(draft && draft.mes===mes) TEC.v=draft; else if(c.visita && c.visita.mes===mes) TEC.v=JSON.parse(JSON.stringify(c.visita)); else TEC.v={data:$("tData").value||todayISO(), mes, tecnico:$("tNome").value, itens:{}};
   tRender();
@@ -1659,14 +1694,25 @@ function tItem(k){ const [ui,ai]=k.split(":").map(Number); const a=TEC.c.unids[u
 document.addEventListener("click", e=>{
   if(!TEC.c || !document.body.classList.contains("mode-tec")) return;
   const all=e.target.closest("[data-tall]");
-  if(all){ const [act,ui]=all.dataset.tall.split(":"); TEC.c.unids[+ui].aps.forEach((a,ai)=>{ const [x]=tItem(ui+":"+ai); x.sit = act==="ok" ? "Manutenção OK" : "Higienização realizada"; x.done=true; }); tSaveLocal(); tRender(); const d=$("tu-"+ui); if(d) d.open=true; return; }
+  if(all){ tPush(); const [act,ui]=all.dataset.tall.split(":"); TEC.c.unids[+ui].aps.forEach((a,ai)=>{ const [x]=tItem(ui+":"+ai); x.sit = act==="ok" ? "Manutenção OK" : "Higienização realizada"; x.done=true; }); tSaveLocal(); tRender(); const d=$("tu-"+ui); if(d) d.open=true; return; }
+  const fb=e.target.closest("[data-tfoto]"); if(fb){ TEC.pend={k:fb.dataset.tk, t:fb.dataset.tfoto}; $("tFile").value=""; $("tFile").click(); return; }
+  const fd=e.target.closest("[data-tfdel]"); if(fd){ tPush(); const [x0,u0,a0]=tItem(fd.dataset.tk); const [t,i]=fd.dataset.tfdel.split(":"); x0.fotos=x0.fotos||{}; if(t==="prob") x0.fotos.prob.splice(+i,1); else delete x0.fotos[t]; const el0=$("tc-"+u0+"-"+a0); if(el0) el0.outerHTML=tCard(u0,a0); tSaveLocal(); return; }
+  const cl=e.target.closest("[data-tclear]"); if(cl){ tPush(); const [x1,u1,a1]=tItem(cl.dataset.tclear); delete x1.done; delete x1.sit; delete x1.obs; x1.psi=TEC.c.unids[u1].aps[a1].psi||""; const el1=$("tc-"+u1+"-"+a1); if(el1) el1.outerHTML=tCard(u1,a1); tSaveLocal(); tProgress(); return; }
   const b=e.target.closest("[data-tact],[data-tprob],[data-tpsi]"); if(!b) return;
+  tPush();
   const [x,ui,ai]=tItem(b.dataset.tk);
-  if(b.dataset.tact){ x.sit = b.dataset.tact==="ok" ? "Manutenção OK" : b.dataset.tact==="lav" ? "Higienização realizada" : (TPROB.includes(x.sit) ? x.sit : "Outro"); x.done=true; }
+  if(b.dataset.tact){ const was = !x.done ? "" : x.sit==="Manutenção OK" ? "ok" : x.sit==="Higienização realizada" ? "lav" : "bad";
+    if(was===b.dataset.tact){ delete x.done; delete x.sit; }
+    else { x.sit = b.dataset.tact==="ok" ? "Manutenção OK" : b.dataset.tact==="lav" ? "Higienização realizada" : (TPROB.includes(x.sit) ? x.sit : "Outro"); x.done=true; } }
   if(b.dataset.tprob){ x.sit=b.dataset.tprob; x.done=true; }
   if(b.dataset.tpsi){ x.psi=String(Math.max(0,(num(x.psi)||0)+(+b.dataset.tpsi))); }
   const el=$("tc-"+ui+"-"+ai); if(el) el.outerHTML=tCard(ui,ai); tSaveLocal(); tProgress();
 });
+$("tUndo").addEventListener("click", ()=>{ if(!TEC.hist || !TEC.hist.length) return; TEC.v.itens=JSON.parse(TEC.hist.pop()); if(!TEC.hist.length) $("tUndo").classList.remove("show"); const open=[...document.querySelectorAll("#tList details[open]")].map(d=>d.id); tRender(); open.forEach(id=>{ const d=$(id); if(d) d.open=true; }); tSaveLocal(); toast("Desfeito."); });
+$("tFile").addEventListener("change", async e=>{ const f=e.target.files && e.target.files[0]; const p=TEC.pend; if(!f || !p || !TEC.c) return;
+  try{ tMsg("Enviando foto..."); const data=await tShrink(f); const r=await fetch("api-contratos.php",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({acao:"foto", data})}); const j=await r.json(); if(!j.ok) throw new Error(j.erro||"Erro ao enviar a foto.");
+    tPush(); const [x,ui,ai]=tItem(p.k); x.fotos=x.fotos||{}; if(p.t==="prob"){ x.fotos.prob=x.fotos.prob||[]; x.fotos.prob.push(j.foto); } else x.fotos[p.t]=j.foto;
+    const el=$("tc-"+ui+"-"+ai); if(el) el.outerHTML=tCard(ui,ai); tSaveLocal(); tProgress(); toast("Foto adicionada."); }catch(err){ tMsg(err.message,true); toast(err.message,true); } });
 document.addEventListener("input", e=>{ const d=e.target.dataset||{}; if(!TEC.c || !d.tk || !d.tf) return; const [x]=tItem(d.tk); x[d.tf]=e.target.value; tSaveLocal(); });
 $("tSave").addEventListener("click", async ()=>{
   if(!TEC.c){ toast("Escolha o contrato.", true); return; }
@@ -1674,7 +1720,7 @@ $("tSave").addEventListener("click", async ()=>{
   TEC.v.data=$("tData").value||todayISO(); TEC.v.mes=mesOf(TEC.v.data); TEC.v.tecnico=$("tNome").value.trim(); TEC.v.atualizado=new Date().toISOString();
   try{ tMsg("Salvando..."); await ctApi({acao:"listar"}); const srv=CT.list.find(x=>x.id===TEC.c.id); if(!srv) throw new Error("Contrato não encontrado.");
     const c=JSON.parse(JSON.stringify(srv)); c.unids=ctUnits(c); delete c.aps; c.visita=TEC.v;
-    Object.entries(TEC.v.itens).forEach(([k,x])=>{ const [ui,ai]=k.split(":").map(Number); const a=c.unids[ui] && c.unids[ui].aps[ai]; if(a && x.done && String(x.psi||"").trim()) a.psi=x.psi; });
+    Object.entries(TEC.v.itens).forEach(([k,x])=>{ const [ui,ai]=k.split(":").map(Number); const a=c.unids[ui] && c.unids[ui].aps[ai]; if(a && x.done && String(x.psi||"").trim()) a.psi=x.psi; if(a && x.fotos){ if(x.fotos.ap) a.fotoAp=x.fotos.ap; if(x.fotos.amb) a.fotoAmb=x.fotos.amb; } });
     await ctApi({acao:"salvar", contrato:c}); try{ localStorage.removeItem("gelar-tec-"+c.id); }catch(_){}
     const [n,t]=tCount(); if(n<t){ const falt=[]; TEC.c.unids.forEach((u,ui)=>{ const f=u.aps.filter((a,ai)=>!(TEC.v.itens[ui+":"+ai]||{}).done).length; if(f){ falt.push((u.nome||TEC.c.nome)+" ("+f+")"); const d=$("tu-"+ui); if(d) d.open=true; } }); tMsg("Salvo, mas faltam "+(t-n)+" aparelhos: "+falt.join(", "), true); toast("Atenção: faltam "+(t-n)+" aparelhos para conferir.", true); const first=document.querySelector("#tList .ap-card[style*=dashed]"); if(first) first.scrollIntoView({behavior:"smooth", block:"center"}); } else { tMsg("Visita salva: todos os "+t+" aparelhos conferidos."); toast("Visita salva. O escritório já pode gerar o relatório."); }
   }catch(err){ tMsg(err.message, true); toast(err.message, true); }
