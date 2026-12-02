@@ -4,6 +4,19 @@
 .valor-only{display:none}
 body.mode-valor .valor-only{display:block}
 body.mode-valor .full-only{display:none !important}
+.tabs{flex-wrap:wrap}
+.tabs button{min-width:45%}
+.laudo-only,.relat-only{display:none}
+body.mode-laudo .laudo-only, body.mode-relat .relat-only{display:block}
+body.mode-laudo .grid, body.mode-relat .grid, body.mode-laudo #mbar, body.mode-relat #mbar{display:none !important}
+.doc-panel section{margin-bottom:16px}
+.ap-card{border:1px solid var(--line);border-radius:12px;padding:12px;margin:10px 0;background:var(--bg)}
+.ap-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.ap-del{background:transparent;border:1px solid var(--bad);color:var(--bad);border-radius:8px;padding:4px 10px;cursor:pointer}
+.btn-add{width:100%;padding:12px;border-radius:12px;border:1px dashed var(--blue);background:transparent;color:var(--blue);font-weight:600;cursor:pointer}
+.btn-pdf{width:100%;padding:16px;border-radius:12px;border:0;background:var(--blue);color:#fff;font-weight:700;font-size:1.1rem;cursor:pointer}
+.chk-list label{display:flex;gap:8px;align-items:center;font-weight:400;padding:4px 0}
+.doc-panel details summary{cursor:pointer;font-weight:600;padding:6px 0}
 </style></head><body><title>GelarBR Orçamento</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -18,11 +31,11 @@ body.mode-valor .full-only{display:none !important}
   --mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
 }
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
-  --bg:#0a1220; --surface:#111c30; --line:#22324d; --fg:#e6edf8; --muted:#97a8c3;
-  --navy:#0c2d63; --blue:#5b9cff; --blue-soft:#15284a; --on-blue:#ffffff; --ok:#6cc58f; --bad:#ff8a80; --bad-soft:#3b1a18; color-scheme:dark}}
+  --bg:#1c1e22; --surface:#26292e; --line:#3a3e45; --fg:#eceef1; --muted:#a3a9b3;
+  --navy:#2e3238; --blue:#5b9cff; --blue-soft:#2c3440; --on-blue:#ffffff; --ok:#6cc58f; --bad:#ff8a80; --bad-soft:#3b1a18; color-scheme:dark}}
 :root[data-theme="dark"]{
-  --bg:#0a1220; --surface:#111c30; --line:#22324d; --fg:#e6edf8; --muted:#97a8c3;
-  --navy:#0c2d63; --blue:#5b9cff; --blue-soft:#15284a; --on-blue:#ffffff; --ok:#6cc58f; --bad:#ff8a80; --bad-soft:#3b1a18; color-scheme:dark}
+  --bg:#1c1e22; --surface:#26292e; --line:#3a3e45; --fg:#eceef1; --muted:#a3a9b3;
+  --navy:#2e3238; --blue:#5b9cff; --blue-soft:#2c3440; --on-blue:#ffffff; --ok:#6cc58f; --bad:#ff8a80; --bad-soft:#3b1a18; color-scheme:dark}
 *{box-sizing:border-box}
 body{background:var(--bg);color:var(--fg);font-family:var(--body);font-size:15px;line-height:1.45;padding-bottom:48px}
 .band{background:var(--navy);color:var(--on-blue);margin-top:calc(-1 * env(safe-area-inset-top,0px));padding-top:calc(env(safe-area-inset-top,0px) + 18px);padding-bottom:18px;border-bottom:4px solid #1554b8}
@@ -160,8 +173,97 @@ details[open] summary{margin-bottom:14px}
 </div>
 
 <div class="inner">
-  <div class="tabs" id="modeTabs"><button type="button" data-mode="full" class="on">Orçamento detalhado</button><button type="button" data-mode="valor">Orçamento por aproximação</button></div>
-  <div class="grid">
+  <div class="tabs" id="modeTabs"><button type="button" data-mode="full" class="on">Orçamento detalhado</button><button type="button" data-mode="valor">Orçamento por aproximação</button><button type="button" data-mode="laudo">Laudo técnico</button><button type="button" data-mode="relat">Relatório de manutenção</button></div>
+  
+<div class="doc-panel laudo-only">
+  <section>
+    <h2>Cliente</h2>
+    <div class="fields">
+      <label class="wide">Nome / Razão social<input id="lNome" data-ld type="text" placeholder="Ex.: Dra. Luana Carvalho Odontologia"></label>
+      <label>CPF / CNPJ<input id="lDoc" data-ld type="text" inputmode="numeric" placeholder="000.000.000-00"></label>
+      <label>CEP<input id="lCep" data-ld data-cep="l" type="text" inputmode="numeric" maxlength="9" placeholder="00000-000"></label>
+      <label class="wide">Endereço<input id="lEnd" data-ld type="text" placeholder="Rua"></label>
+      <label>Número<input id="lNum" data-ld type="text" inputmode="numeric" placeholder="123"></label>
+      <label>Complemento<input id="lComp" data-ld type="text" placeholder="Ex.: torre C, sala 302"></label>
+      <label>Bairro<input id="lBairro" data-ld type="text"></label>
+      <label>Cidade<input id="lCidade" data-ld type="text" placeholder="Jacareí – SP"></label>
+    </div>
+  </section>
+  <section>
+    <h2>Serviço</h2>
+    <div class="fields">
+      <label>Tipo de serviço<select id="lTipo" data-ld>
+        <option>Higienização dos equipamentos</option><option>Manutenção preventiva</option><option>Manutenção corretiva</option>
+        <option>Manutenção preventiva e higienização</option><option>Instalação de equipamentos</option><option>Vistoria técnica</option><option>PMOC – Plano de Manutenção, Operação e Controle</option>
+      </select></label>
+      <label>Data da execução<input id="lData" data-ld type="date"></label>
+      <label>Periodicidade<select id="lPer" data-ld>
+        <option value="30">A cada 30 dias</option><option value="60">A cada 60 dias</option><option value="90" selected>A cada 90 dias</option><option value="180">A cada 180 dias</option><option value="365">Anual</option>
+      </select></label>
+      <label>Carga de gás<select id="lGas" data-ld><option value="0">Não houve necessidade</option><option value="1">Sim, carga realizada</option></select></label>
+    </div>
+  </section>
+  <section>
+    <h2>Checklist realizado</h2>
+    <div class="chk-list" id="chkList"></div>
+  </section>
+  <section>
+    <h2>Produto utilizado</h2>
+    <div class="fields">
+      <label>Incluir no laudo?<select id="pOn" data-ld><option value="1">Sim</option><option value="0">Não</option></select></label>
+      <label>Produto<input id="pNome" data-ld type="text" value="Air Shield"></label>
+      <label>Fabricação<input id="pFab" data-ld type="text" value="09/2024"></label>
+      <label>Validade<input id="pVal" data-ld type="text" value="18 meses após fabricação"></label>
+      <label>Lote<input id="pLote" data-ld type="text" value="370"></label>
+      <label>Certificação<input id="pCert" data-ld type="text" value="Anvisa"></label>
+    </div>
+  </section>
+  <section>
+    <h2>Aparelhos</h2>
+    <div id="apList"></div>
+    <button type="button" class="btn-add" id="apAdd">+ Adicionar aparelho</button>
+  </section>
+  <section>
+    <h2>Considerações finais</h2>
+    <div class="fields">
+      <label class="wide">Situação geral<select id="lSitPad" data-ld>
+        <option value="">— escolher texto pronto —</option>
+        <option>Equipamentos de ar-condicionado com funcionamento normal, sem nenhum tipo de vazamento ou irregularidade.</option>
+        <option>Equipamentos higienizados e em funcionamento normal. Recomenda-se manter a periodicidade de manutenção.</option>
+        <option>Foram encontradas irregularidades descritas acima. Recomenda-se a correção para o bom funcionamento dos equipamentos.</option>
+      </select></label>
+      <label class="wide">Texto das considerações<textarea id="lCons" data-ld rows="3">Equipamentos de ar-condicionado com funcionamento normal, sem nenhum tipo de vazamento ou irregularidade.</textarea></label>
+    </div>
+  </section>
+  <section>
+    <h2>Responsáveis</h2>
+    <div class="fields">
+      <label>Técnico responsável<input id="lResp" data-ld type="text" value="Rafael dos Santos"></label>
+      <label>Técnico executante<input id="lExec" data-ld type="text" placeholder="Ex.: Daniel Mira"></label>
+      <label>Responsável acompanhante<input id="lAcomp" data-ld type="text" placeholder="Nome do cliente"></label>
+    </div>
+  </section>
+  <button type="button" class="btn-pdf" id="lPdf">Gerar PDF do laudo</button>
+</div>
+<div class="doc-panel relat-only">
+  <section>
+    <h2>Cliente</h2>
+    <div class="fields">
+      <label class="wide">Cliente<input id="rNome" data-ld type="text" placeholder="Ex.: VetNort"></label>
+      <label>CEP<input id="rCep" data-ld data-cep="r" type="text" inputmode="numeric" maxlength="9" placeholder="00000-000"></label>
+      <label>Número<input id="rNum" data-ld type="text" inputmode="numeric"></label>
+      <label class="wide">Endereço completo<input id="rEnd" data-ld type="text" placeholder="Rua, número - bairro, cidade - UF"></label>
+      <label>Referente a<input id="rRef" data-ld type="text" placeholder="Ex.: Dezembro/2026"></label>
+    </div>
+  </section>
+  <section>
+    <h2>Aparelhos</h2>
+    <div id="relList"></div>
+    <button type="button" class="btn-add" id="relAdd">+ Adicionar aparelho</button>
+  </section>
+  <button type="button" class="btn-pdf" id="rPdf">Gerar PDF do relatório</button>
+</div>
+<div class="grid">
     <div class="col">
 
       <section class="valor-only">
@@ -1017,9 +1119,192 @@ $("cliCep").addEventListener("input", async e=>{
 });
 loadDraft();
 calc();
+
+// ===== Laudo técnico e Relatório de manutenção =====
+const EMP = {razao:"Gelar Br Instalações e Manutenções LTDA", cnpj:"57.924.883/0001-43", end:"Rua Alfredo Ramos, 377 - Jacareí/SP", tel:"(12) 98888-1411", email:"grupogelarbr@gmail.com"};
+const CHECK = [["Lavagem dos filtros de ar",1],["Verificar e eliminar sujeira",1],["Verificar frestas dos filtros",1],["Lavar e desobstruir dreno",1],["Verificar vazamentos",1],["Checagem de pressão (PSI)",1],["Checagem de corrente elétrica",1],["Efetuar carga de gás (se necessário)",1,"gas"],["Reaperto de parafusos de fixação",1],["Checagem de fluido refrigerante",1],["Revisão geral do equipamento",1],["Limpeza da serpentina da evaporadora",0],["Limpeza da bandeja de condensado",0],["Limpeza da condensadora (unidade externa)",0],["Aplicação de bactericida / higienizador",0],["Verificar isolamento térmico da tubulação",0],["Verificar conexões elétricas e aterramento",0],["Verificar funcionamento do controle remoto",0],["Medição de temperatura de insuflamento e retorno",0],["Verificar ruídos e vibrações anormais",0]];
+const READ = [["gas","Tipo de gás",""],["peso","Peso","kg"],["capkw","Capacidade","kW"],["ruido","Nível de ruído","dB"],["psi","Pressão do compressor","PSI"],["iref","Corrente refrigeração","A"],["tins","Temp. insuflamento","°C"],["vazao","Vazão","m³/h"],["tret","Temp. retorno","°C"],["text","Temp. ar externo","°C"],["tensao","Tensão / frequência","V"],["inom","Corrente nominal","A"],["tmotor","Tensão motor","V"]];
+const APDESC = ["Split Hi-wall","Split Piso-teto","Split Cassete","Multi-split","Janela","Portátil","Inverter Hi-wall"];
+const BTUS = ["7000","9000","12000","18000","22000","24000","30000","36000","48000","60000"];
+const GASES = ["R410A","R32","R22","R134a"];
+const SITS = ["Manutenção OK","Higienização realizada","Precisa de limpeza","Equipamento sem gás","Vazamento de gás","Dreno entupido","Ruído anormal","Não liga","Não gela","Placa com defeito","Capacitor com defeito","Compressor com defeito","Outro"];
+const LKEY = "gelar-laudo-v1";
+const todayISO = () => { const d=new Date(); d.setMinutes(d.getMinutes()-d.getTimezoneOffset()); return d.toISOString().slice(0,10); };
+const fmtD = iso => { if(!iso) return ""; const [y,m,d]=iso.split("-"); return d+"/"+m+"/"+y; };
+const addDays = (iso,n) => { const d=new Date(iso+"T12:00:00"); d.setDate(d.getDate()+n); return d.toISOString().slice(0,10); };
+const MESES = ["janeiro","fevereiro","março","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"];
+const extenso = iso => { const [y,m,d]=iso.split("-"); return (+d)+" de "+MESES[+m-1]+" de "+y; };
+const escH = v => String(v==null?"":v).replace(/[&<>"]/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const newAp = () => ({desc:"Split Hi-wall", fab:"", modelo:"", btu:"9000", amb:"", fix:"", rot:"", r:{gas:"R410A"}});
+const newRel = () => ({sala:"", marca:"", btu:"9000", gas:"R410A", data:todayISO(), sit:"Manutenção OK", obs:""});
+let LD = {aps:[], rel:[], chk:CHECK.map(c=>!!c[1])};
+function ldSave(){ try{ const f={}; document.querySelectorAll("[data-ld]").forEach(el=>{ f[el.id]=el.value; }); localStorage.setItem(LKEY, JSON.stringify({aps:LD.aps, rel:LD.rel, chk:LD.chk, f})); }catch(_){} }
+const selH = (attrs, opts, val) => '<select '+attrs+'>'+opts.map(o=>'<option'+(o===val?' selected':'')+'>'+escH(o)+'</option>').join("")+'</select>';
+function renderChk(){ $("chkList").innerHTML = CHECK.map((c,i)=>'<label><input type="checkbox" data-chk="'+i+'"'+(LD.chk[i]?' checked':'')+'> '+escH(c[0])+'</label>').join(""); }
+function renderAps(){
+  $("apList").innerHTML = LD.aps.map((a,i)=>{
+    const A = k => 'data-ap="'+i+'" data-k="'+k+'"';
+    const reads = READ.map(([k,l,u])=> k==="gas" ? '<label>'+l+selH('data-ap="'+i+'" data-r="gas"', GASES, a.r.gas)+'</label>' : '<label>'+l+(u?' ('+u+')':'')+'<input type="text" inputmode="decimal" data-ap="'+i+'" data-r="'+k+'" value="'+escH(a.r[k]||"")+'"></label>').join("");
+    return '<div class="ap-card"><div class="ap-head"><b>Aparelho '+(i+1)+'</b>'+(LD.aps.length>1?'<button type="button" class="ap-del" data-delap="'+i+'">Remover</button>':'')+'</div>'+
+      '<div class="fields">'+
+      '<label>Descrição'+selH(A("desc"), APDESC, a.desc)+'</label>'+
+      '<label>Fabricante<input type="text" '+A("fab")+' value="'+escH(a.fab)+'" placeholder="Ex.: Gree"></label>'+
+      '<label>Modelo<input type="text" '+A("modelo")+' value="'+escH(a.modelo)+'" placeholder="Ex.: GWC09QA-D3NNB4D"></label>'+
+      '<label>Capacidade (BTU)'+selH(A("btu"), BTUS, a.btu)+'</label>'+
+      '<label>Ambiente<input type="text" '+A("amb")+' value="'+escH(a.amb)+'" placeholder="Ex.: Recepção"></label>'+
+      '<label>Pessoas fixas<input type="text" inputmode="numeric" '+A("fix")+' value="'+escH(a.fix)+'" placeholder="2"></label>'+
+      '<label>Pessoas rotativas<input type="text" inputmode="numeric" '+A("rot")+' value="'+escH(a.rot)+'" placeholder="1"></label>'+
+      '</div><details><summary>Leituras técnicas (opcional)</summary><div class="fields">'+reads+'</div></details></div>';
+  }).join("");
+}
+function renderRel(){
+  $("relList").innerHTML = LD.rel.map((a,i)=>{
+    const A = k => 'data-rl="'+i+'" data-k="'+k+'"';
+    return '<div class="ap-card"><div class="ap-head"><b>Aparelho '+(i+1)+'</b>'+(LD.rel.length>1?'<button type="button" class="ap-del" data-delrl="'+i+'">Remover</button>':'')+'</div><div class="fields">'+
+      '<label>Sala / ambiente<input type="text" '+A("sala")+' value="'+escH(a.sala)+'" placeholder="Ex.: Recepção"></label>'+
+      '<label>Marca<input type="text" '+A("marca")+' value="'+escH(a.marca)+'" placeholder="Ex.: Samsung"></label>'+
+      '<label>BTU'+selH(A("btu"), BTUS, a.btu)+'</label>'+
+      '<label>Gás'+selH(A("gas"), GASES, a.gas)+'</label>'+
+      '<label>Data<input type="date" '+A("data")+' value="'+escH(a.data)+'"></label>'+
+      '<label>Situação'+selH(A("sit"), SITS, a.sit)+'</label>'+
+      '<label class="wide">Observação / solução (opcional)<textarea rows="2" '+A("obs")+'>'+escH(a.obs)+'</textarea></label>'+
+      '</div></div>';
+  }).join("");
+}
+function ldHandler(e){
+  const t=e.target, d=t.dataset; if(!d) return;
+  if(d.ap!==undefined){ const a=LD.aps[+d.ap]; if(d.r) a.r[d.r]=t.value; else a[d.k]=t.value; ldSave(); }
+  else if(d.rl!==undefined){ LD.rel[+d.rl][d.k]=t.value; ldSave(); }
+  else if(d.chk!==undefined){ LD.chk[+d.chk]=t.checked; ldSave(); }
+  else if(d.ld!==undefined){ if(t.id==="lSitPad" && t.value){ $("lCons").value=t.value; } ldSave(); }
+}
+document.addEventListener("input", ldHandler); document.addEventListener("change", ldHandler);
+document.addEventListener("click", e=>{
+  const d=e.target.dataset||{};
+  if(d.delap!==undefined){ LD.aps.splice(+d.delap,1); renderAps(); ldSave(); }
+  if(d.delrl!==undefined){ LD.rel.splice(+d.delrl,1); renderRel(); ldSave(); }
+});
+$("apAdd").addEventListener("click", ()=>{ LD.aps.push(newAp()); renderAps(); ldSave(); });
+$("relAdd").addEventListener("click", ()=>{ const last=LD.rel[LD.rel.length-1]; const n=newRel(); if(last) n.data=last.data; LD.rel.push(n); renderRel(); ldSave(); });
+// CEP do laudo e do relatório
+document.addEventListener("input", async e=>{
+  const t=e.target; if(!t.dataset || !t.dataset.cep) return;
+  const dg=t.value.replace(/\D/g,"").slice(0,8); t.value = dg.length>5 ? dg.slice(0,5)+"-"+dg.slice(5) : dg;
+  if(dg.length!==8 || t.dataset.last===dg) return; t.dataset.last=dg;
+  try{ const j=await (await fetch("https://viacep.com.br/ws/"+dg+"/json/")).json(); if(j.erro) return;
+    if(t.dataset.cep==="l"){ $("lEnd").value=j.logradouro||""; $("lBairro").value=j.bairro||""; $("lCidade").value=j.localidade+" – "+j.uf; $("lNum").focus(); }
+    else { $("rEnd").value=(j.logradouro||"")+", "+($("rNum").value||"")+" - "+(j.bairro||"")+", "+j.localidade+" - "+j.uf+", "+t.value; $("rNum").focus(); }
+    ldSave(); }catch(_){}
+});
+$("rNum").addEventListener("input", ()=>{ const v=$("rEnd").value, k=v.indexOf(", "), k2=v.indexOf(" - "); if(k>0 && k2>k) { $("rEnd").value = v.slice(0,k)+", "+$("rNum").value+v.slice(k2); ldSave(); } });
+function ldInit(){
+  let o=null; try{ o=JSON.parse(localStorage.getItem(LKEY)||"null"); }catch(_){}
+  if(o){ LD.aps=o.aps||[]; LD.rel=o.rel||[]; if(Array.isArray(o.chk)) LD.chk=CHECK.map((c,i)=> o.chk[i]!==undefined ? o.chk[i] : !!c[1]); if(o.f) Object.keys(o.f).forEach(id=>{ const el=$(id); if(el) el.value=o.f[id]; }); }
+  if(!LD.aps.length) LD.aps=[newAp()]; if(!LD.rel.length) LD.rel=[newRel()];
+  if(!$("lData").value) $("lData").value=todayISO();
+  if(!$("rRef").value){ const d=new Date(); $("rRef").value = MESES[d.getMonth()].replace(/^./,c=>c.toUpperCase())+"/"+d.getFullYear(); }
+  renderChk(); renderAps(); renderRel();
+}
+// ---- PDF (laudo / relatório) ----
+const C_BLUE=[31,71,123], C_TXT=[30,34,40], C_MUT=[110,116,125];
+function pdfNew(){ const { jsPDF } = window.jspdf; return {doc:new jsPDF({unit:"mm", format:"a4"}), W:210, M:16, y:0}; }
+function pdfEnsure(st,h){ if(st.y+h>270){ st.doc.addPage(); st.y=18; } }
+function pdfHeader(st, title){
+  const {doc,W,M}=st; const logo = cfg.logo || BUILTIN_LOGO;
+  try{ const p=doc.getImageProperties(logo); const lw=30, lh=lw*p.height/p.width; doc.addImage(logo, p.fileType||"PNG", W-M-lw, 10, lw, lh); }catch(_){}
+  doc.setTextColor(...C_BLUE); doc.setFont("helvetica","bold"); doc.setFontSize(15);
+  doc.text("GELAR BR – INSTALAÇÃO E MANUTENÇÃO", M, 17); doc.text("DE AR CONDICIONADO", M, 24);
+  doc.setTextColor(...C_TXT); doc.setFontSize(8.5); doc.setFont("helvetica","bold"); doc.text(EMP.razao+"  ·  CNPJ "+EMP.cnpj, M, 30);
+  doc.setFont("helvetica","normal"); doc.text("Endereço: "+EMP.end, M, 34.5); doc.text("Telefone: "+EMP.tel+"   ·   E-mail: "+EMP.email, M, 39);
+  doc.setTextColor(...C_BLUE); doc.setFont("helvetica","bold"); doc.setFontSize(17); doc.text(title, W/2, 52, {align:"center"});
+  st.y=60; doc.setTextColor(...C_TXT);
+}
+function pdfFooter(st){
+  const {doc,W,M}=st; const n=doc.getNumberOfPages();
+  for(let i=1;i<=n;i++){ doc.setPage(i); doc.setFillColor(78,128,190); doc.rect(M, 282, W-2*M, 1.6, "F"); doc.setFontSize(8.5); doc.setTextColor(...C_MUT); doc.setFont("helvetica","normal");
+    doc.text(EMP.tel+" – GELAR BR – JACAREÍ – SP", M, 288); doc.text(i+"/"+n, W-M, 288, {align:"right"}); }
+}
+function pdfPara(st, text, o={}){
+  const {doc,W,M}=st; const fs=o.fs||10; doc.setFontSize(fs); doc.setFont("helvetica", o.bold?"bold":"normal"); doc.setTextColor(...(o.color||C_TXT));
+  const lines=doc.splitTextToSize(String(text), (o.w||W-2*M)-(o.indent||0)); const lh=fs*0.43;
+  pdfEnsure(st, lines.length*lh+2);
+  doc.text(lines, o.align==="right"? W-M : o.align==="center"? W/2 : M+(o.indent||0), st.y+lh*0.8, {align:o.align||"left"});
+  st.y += lines.length*lh + (o.gap!=null?o.gap:2.5); doc.setTextColor(...C_TXT);
+}
+function pdfKV(st, k, v){ const {doc,M}=st; pdfEnsure(st,6); doc.setFontSize(10); doc.setFont("helvetica","bold"); doc.text(k+":", M, st.y+3.5); const kw=doc.getTextWidth(k+": "); doc.setFont("helvetica","normal"); const lines=doc.splitTextToSize(String(v||"—"), 178-kw); doc.text(lines, M+kw, st.y+3.5); st.y += Math.max(1,lines.length)*4.4+0.6; }
+function pdfSection(st, t){ pdfEnsure(st, 14); st.y+=2; pdfPara(st, t, {bold:true, fs:11.5, color:C_BLUE, gap:2}); }
+function pdfTable(st, cols, rows, o={}){
+  const {doc,M}=st; const fs=o.fs||9, lh=fs*0.42, pad=1.8; const tw=cols.reduce((a,c)=>a+c.w,0);
+  const head=()=>{ if(o.head===false) return; const h=lh+pad*2+0.6; doc.setFillColor(...C_BLUE); doc.rect(M, st.y, tw, h, "F"); doc.setTextColor(255); doc.setFont("helvetica","bold"); doc.setFontSize(fs); let x=M; cols.forEach(c=>{ doc.text(c.h, c.a==="center"? x+c.w/2 : x+pad, st.y+pad+lh*0.85, {align:c.a==="center"?"center":"left"}); x+=c.w; }); st.y+=h; doc.setTextColor(...C_TXT); };
+  pdfEnsure(st, 14); head();
+  rows.forEach((r,ri)=>{
+    doc.setFontSize(fs);
+    const cells=r.map((v,ci)=>{ doc.setFont("helvetica", (o.bold0 && ci===0)?"bold":"normal"); return doc.splitTextToSize(String(v==null?"":v), cols[ci].w-pad*2); });
+    const h=Math.max(...cells.map(c=>c.length))*lh+pad*2;
+    if(st.y+h>270){ doc.addPage(); st.y=18; head(); }
+    if(ri%2===1){ doc.setFillColor(243,245,248); doc.rect(M, st.y, tw, h, "F"); }
+    doc.setDrawColor(205,210,218); let x=M;
+    cols.forEach((c,ci)=>{ doc.rect(x, st.y, c.w, h); doc.setFont("helvetica", (o.bold0 && ci===0)?"bold":"normal"); if(o.red && o.red(ri,ci)) doc.setTextColor(179,38,30);
+      doc.text(cells[ci], c.a==="center"? x+c.w/2 : x+pad, st.y+pad+lh*0.85, {align:c.a==="center"?"center":"left"}); doc.setTextColor(...C_TXT); x+=c.w; });
+    st.y+=h;
+  });
+  st.y+=o.after!=null?o.after:4;
+}
+function buildLaudo(){
+  const st=pdfNew(); pdfHeader(st, "LAUDO TÉCNICO");
+  const d=$("lData").value||todayISO(), per=+$("lPer").value||90, prox=addDays(d,per), gasOk=$("lGas").value==="1";
+  const cid=($("lCidade").value||"Jacareí").split(/ – | - |\//)[0].trim();
+  pdfPara(st, cid+", "+extenso(d), {align:"right", gap:4});
+  pdfPara(st, "Venho por meio desta apresentar à contratante as revisões e manutenções realizadas no sistema de climatização, conforme normas da Vigilância Sanitária e Portaria nº 3.523/GM, de 28 de agosto de 1998, do Ministério da Saúde, descritas abaixo:", {bold:true, gap:4});
+  const end=[$("lEnd").value, $("lNum").value, $("lComp").value].filter(Boolean).join(", ");
+  pdfKV(st,"Nome",$("lNome").value); pdfKV(st,"CPF / CNPJ",$("lDoc").value); pdfKV(st,"Endereço",end); pdfKV(st,"Bairro",$("lBairro").value); pdfKV(st,"Cidade",$("lCidade").value);
+  st.y+=3; pdfSection(st, "Serviço: "+$("lTipo").value);
+  const perTxt = per===365 ? "Anual" : "A cada "+per+" dias";
+  const rows = CHECK.map((c,i)=>[c,i]).filter(([c,i])=>LD.chk[i]).map(([c])=> c[2]==="gas" && !gasOk ? [c[0], perTxt, "Não houve necessidade", "—"] : [c[0], perTxt, fmtD(d), fmtD(prox)]);
+  pdfTable(st, [{h:"Descrição",w:78},{h:"Periodicidade",w:36,a:"center"},{h:"Data",w:32,a:"center"},{h:"Data próx.",w:32,a:"center"}], rows, {bold0:true});
+  let sec=1;
+  if($("pOn").value==="1"){ pdfSection(st, (sec++)+" – Identificação do produto utilizado no serviço"); pdfKV(st,"Nome",$("pNome").value); pdfKV(st,"Fabricação",$("pFab").value); pdfKV(st,"Validade",$("pVal").value); pdfKV(st,"Lote",$("pLote").value); pdfKV(st,"Certificação",$("pCert").value); st.y+=3; }
+  pdfSection(st, (sec++)+" – Identificação dos equipamentos");
+  LD.aps.forEach((a,i)=>{
+    const r1=[["Descrição: "+a.desc, "Ambiente: "+(a.amb||"—")],["Fabricante: "+(a.fab||"—"), "Pessoas fixas no ambiente: "+(a.fix||"—")],["Capacidade: "+a.btu+" BTU's", "Pessoas rotativas no ambiente: "+(a.rot||"—")]];
+    if(a.modelo) r1.push(["Modelo: "+a.modelo, "Gás: "+(a.r.gas||"—")]);
+    pdfTable(st, [{h:"",w:89},{h:"",w:89}], r1, {head:false, fs:9.5, after:2});
+    const filled = READ.filter(([k])=>k!=="gas" && String(a.r[k]||"").trim()!=="");
+    if(filled.length){
+      const items = [["Tipo de gás", a.r.gas||"—"]].concat(filled.map(([k,l,u])=>[l, a.r[k]+(u?" "+u:"")]));
+      const rows2=[]; for(let j=0;j<items.length;j+=2) rows2.push([items[j][0], items[j][1], items[j+1]?items[j+1][0]:"", items[j+1]?items[j+1][1]:""]);
+      pdfTable(st, [{h:"Indicador",w:52},{h:"Leitura",w:37,a:"center"},{h:"Indicador",w:52},{h:"Leitura",w:37,a:"center"}], rows2, {fs:8.5, after:2});
+    }
+    st.y+=3;
+  });
+  pdfSection(st, (sec++)+" – Considerações finais");
+  pdfPara(st, "•  "+($("lCons").value||""), {indent:2, gap:3});
+  pdfPara(st, "As práticas de manutenção acima foram aplicadas em conjunto com as recomendações de manutenção mecânica da NBR 13.971 – Sistemas de refrigeração, condicionamento de ar e ventilação – Manutenção programada, da ABNT. A manutenção preventiva programada visa o bom funcionamento e desempenho térmico dos sistemas, permitindo o correto controle dos ajustes das variáveis de manutenção e controle dos poluentes dos ambientes.", {fs:9.5, gap:5});
+  pdfTable(st, [{h:"",w:178}], [["Data da execução do serviço: "+fmtD(d)],["Data da próxima manutenção: "+fmtD(prox)],["Laudo válido por "+per+" dias"]], {head:false, fs:10, bold0:true, red:(ri)=>ri===2, after:12});
+  pdfEnsure(st, 24); const {doc,M}=st; const cw=178/3;
+  [["Técnico responsável",$("lResp").value],["Técnico executante",$("lExec").value],["Responsável acompanhante",$("lAcomp").value]].forEach(([t,n],i)=>{ const x=M+i*cw; doc.setDrawColor(120); doc.line(x+4, st.y+8, x+cw-4, st.y+8); doc.setFontSize(9.5); doc.setFont("helvetica","bold"); doc.text(n||" ", x+cw/2, st.y+13, {align:"center"}); doc.setFont("helvetica","normal"); doc.setTextColor(...C_MUT); doc.text(t, x+cw/2, st.y+17.5, {align:"center"}); doc.setTextColor(...C_TXT); });
+  st.y+=22; pdfFooter(st); return st.doc;
+}
+function buildRelat(){
+  const st=pdfNew(); pdfHeader(st, "RELATÓRIO DE MANUTENÇÃO");
+  pdfPara(st, "Condições dos aparelhos de ar-condicionado – Referente a "+($("rRef").value||""), {bold:true, fs:12, color:C_BLUE, gap:2});
+  pdfPara(st, "Segue o relatório detalhado das condições dos aparelhos de ar-condicionado nas suas instalações, incluindo os locais, as marcas e a data da última manutenção realizada.", {gap:4});
+  pdfKV(st,"Cliente",$("rNome").value); pdfKV(st,"Endereço",$("rEnd").value); st.y+=4;
+  pdfTable(st, [{h:"Sala",w:42},{h:"Marca",w:30,a:"center"},{h:"BTU's",w:20,a:"center"},{h:"Gás",w:18,a:"center"},{h:"Data",w:24,a:"center"},{h:"Situação",w:44,a:"center"}],
+    LD.rel.map(a=>[a.sala||"—", a.marca||"—", a.btu, a.gas, fmtD(a.data), a.sit]), {fs:9.5, red:(ri,ci)=>ci===5 && !/OK|realizada/.test(LD.rel[ri].sit)});
+  const obs=LD.rel.filter(a=>String(a.obs||"").trim());
+  if(obs.length){ pdfSection(st, "Observações e soluções"); obs.forEach(a=>{ pdfPara(st, "•  "+(a.sala||"Aparelho")+": "+a.obs, {indent:2, gap:2.5}); }); }
+  pdfFooter(st); return st.doc;
+}
+function safeName(v){ return String(v||"cliente").replace(/[\\/:*?"<>|]+/g,"").slice(0,60); }
+$("lPdf").addEventListener("click", ()=>{ if(!window.jspdf){ toast("O gerador de PDF não carregou. Recarregue a página.", true); return; } if(!$("lNome").value.trim()){ toast("Preencha o nome do cliente.", true); $("lNome").focus(); return; } buildLaudo().save("Laudo técnico - "+safeName($("lNome").value)+".pdf"); toast("Laudo gerado."); });
+$("rPdf").addEventListener("click", ()=>{ if(!window.jspdf){ toast("O gerador de PDF não carregou. Recarregue a página.", true); return; } if(!$("rNome").value.trim()){ toast("Preencha o nome do cliente.", true); $("rNome").focus(); return; } buildRelat().save("Relatório de manutenção - "+safeName($("rNome").value)+".pdf"); toast("Relatório gerado."); });
+ldInit();
 // Abas: completo x por valor
 function setMode(m){
   document.body.classList.toggle("mode-valor", m==="valor");
+  document.body.classList.toggle("mode-laudo", m==="laudo");
+  document.body.classList.toggle("mode-relat", m==="relat");
   document.querySelectorAll("#modeTabs button").forEach(b=>b.classList.toggle("on", b.dataset.mode===m));
   try{ localStorage.setItem("gelar-mode", m); }catch(_){}
   if(m==="valor") $("valorTotal").value = $("finalPrice").value;
