@@ -10,6 +10,8 @@ body.mode-valor .full-only{display:none !important}
 section h2{margin-bottom:14px}
 .tabs button{min-width:45%}
 .laudo-only,.relat-only,.lav-only,.contr-only{display:none}
+.un-card{border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:12px 0;background:var(--surface)}
+.un-card > summary{cursor:pointer;padding:4px 0 10px;font-size:1rem}
 body.mode-contr .contr-only{display:block}
 body.mode-contr .grid, body.mode-contr #mbar{display:none !important}
 .ct-item{display:flex;justify-content:space-between;align-items:center;gap:10px;border:1px solid var(--line);border-radius:12px;padding:12px;margin:8px 0;background:var(--surface)}
@@ -220,9 +222,9 @@ details[open] summary{margin-bottom:14px}
       <label>Periodicidade<select id="cPer"><option value="30">Mensal</option><option value="60">Bimestral</option><option value="90">Trimestral</option><option value="180">Semestral</option></select></label>
       <label class="wide">Observações<textarea id="cObs" rows="2"></textarea></label>
     </div>
-    <h2 style="margin-top:14px">Aparelhos do contrato</h2>
+    <h2 style="margin-top:14px">Unidades e aparelhos</h2>
     <div id="ctAps"></div>
-    <button type="button" class="btn-add" id="ctApAdd">+ Adicionar aparelho</button>
+    <button type="button" class="btn-add" id="ctUnAdd">+ Adicionar unidade</button>
     <div style="display:grid;gap:10px;margin-top:14px">
       <button type="button" class="btn-pdf" id="ctSave">Salvar contrato</button>
       <button type="button" class="btn-pdf" id="ctRel" style="background:var(--navy)">Fazer relatório do mês</button>
@@ -352,6 +354,7 @@ Teste de funcionamento após o serviço</textarea></label>
       <label>Número<input id="rNum" data-ld type="text" inputmode="numeric"></label>
       <label class="wide">Endereço completo<input id="rEnd" data-ld type="text" placeholder="Rua, número - bairro, cidade - UF"></label>
       <label>Referente a<input id="rRef" data-ld type="text" placeholder="Ex.: Dezembro/2026"></label>
+      <label>Data da manutenção (todos)<input id="rDataAll" type="date"></label>
     </div>
   </section>
   <section>
@@ -1235,7 +1238,7 @@ const EMP = {razao:"Gelar Br Instalações e Manutenções LTDA", cnpj:"57.924.8
 const CHECK = [["Lavagem dos filtros de ar",1],["Verificar e eliminar sujeira",1],["Verificar frestas dos filtros",1],["Lavar e desobstruir dreno",1],["Verificar vazamentos",1],["Checagem de pressão (PSI)",1],["Checagem de corrente elétrica",1],["Efetuar carga de gás (se necessário)",1,"gas"],["Reaperto de parafusos de fixação",1],["Checagem de fluido refrigerante",1],["Revisão geral do equipamento",1],["Limpeza da serpentina da evaporadora",0],["Limpeza da bandeja de condensado",0],["Limpeza da condensadora (unidade externa)",0],["Aplicação de bactericida / higienizador",0],["Verificar isolamento térmico da tubulação",0],["Verificar conexões elétricas e aterramento",0],["Verificar funcionamento do controle remoto",0],["Medição de temperatura de insuflamento e retorno",0],["Verificar ruídos e vibrações anormais",0]];
 const READ = [["gas","Tipo de gás",""],["peso","Peso","kg"],["capkw","Capacidade","kW"],["ruido","Nível de ruído","dB"],["psi","Pressão do compressor","PSI"],["iref","Corrente refrigeração","A"],["tins","Temp. insuflamento","°C"],["vazao","Vazão","m³/h"],["tret","Temp. retorno","°C"],["text","Temp. ar externo","°C"],["tensao","Tensão / frequência","V"],["inom","Corrente nominal","A"],["tmotor","Tensão motor","V"]];
 const APDESC = ["Split Hi-wall","Split Piso-teto","Split Cassete","Multi-split","Janela","Portátil","Inverter Hi-wall"];
-const BTUS = ["7000","9000","12000","18000","22000","24000","30000","36000","48000","60000"];
+const BTUS = ["7000","9000","12000","17000","18000","22000","24000","30000","36000","48000","60000"];
 const GASES = ["R410A","R32","R22","R134a"];
 const SITS = ["Manutenção OK","Higienização realizada","Precisa de limpeza","Equipamento sem gás","Vazamento de gás","Dreno entupido","Ruído anormal","Não liga","Não gela","Placa com defeito","Capacitor com defeito","Compressor com defeito","Outro"];
 const LKEY = "gelar-laudo-v1";
@@ -1248,9 +1251,9 @@ const escH = v => String(v==null?"":v).replace(/[&<>"]/g, c=>({"&":"&amp;","<":"
 const newAp = () => ({desc:"Split Hi-wall", fab:"", modelo:"", btu:"9000", amb:"", fix:"", rot:"", r:{gas:"R410A"}});
 const newLav = () => ({btu:"9000", tipo:"Hi-wall", marca:"", amb:"", val:""});
 const lavPrice = a => String(a.val||"").trim()!=="" ? num(a.val) : ((+a.btu<=18000) ? 250 : 0);
-const newRel = () => ({sala:"", marca:"", btu:"9000", gas:"R410A", data:todayISO(), sit:"Manutenção OK", obs:""});
-let LD = {aps:[], rel:[], lav:[], chk:CHECK.map(c=>!!c[1])};
-function ldSave(){ try{ const f={}; document.querySelectorAll("[data-ld]").forEach(el=>{ f[el.id]=el.value; }); localStorage.setItem(LKEY, JSON.stringify({aps:LD.aps, rel:LD.rel, lav:LD.lav, chk:LD.chk, f})); }catch(_){} }
+const newRel = () => ({unid:"", sala:"", marca:"", btu:"9000", psi:"", gas:"R410A", data:todayISO(), sit:"Manutenção OK", obs:""});
+let LD = {aps:[], rel:[], lav:[], relEnd:{}, chk:CHECK.map(c=>!!c[1])};
+function ldSave(){ try{ const f={}; document.querySelectorAll("[data-ld]").forEach(el=>{ f[el.id]=el.value; }); localStorage.setItem(LKEY, JSON.stringify({aps:LD.aps, rel:LD.rel, lav:LD.lav, relEnd:LD.relEnd, chk:LD.chk, f})); }catch(_){} }
 const selH = (attrs, opts, val) => '<select '+attrs+'>'+opts.map(o=>'<option'+(o===val?' selected':'')+'>'+escH(o)+'</option>').join("")+'</select>';
 function renderChk(){ $("chkList").innerHTML = CHECK.map((c,i)=>'<label><input type="checkbox" data-chk="'+i+'"'+(LD.chk[i]?' checked':'')+'> '+escH(c[0])+'</label>').join(""); }
 function renderAps(){
@@ -1270,16 +1273,20 @@ function renderAps(){
   }).join("");
 }
 function renderRel(){
-  $("relList").innerHTML = LD.rel.map((a,i)=>{
+  const us=[...new Set(LD.rel.map(a=>String(a.unid||"").trim()).filter(Boolean))];
+  const ends = us.length ? '<div class="ap-card"><b>Endereço das unidades</b><div class="fields" style="margin-top:8px">'+us.map(u=>'<label class="wide">'+escH(u)+'<input type="text" data-rue="'+escH(u)+'" value="'+escH(LD.relEnd[u]||"")+'"></label>').join("")+'</div></div>' : '';
+  $("relList").innerHTML = '<datalist id="unidList">'+us.map(u=>'<option value="'+escH(u)+'">').join("")+'</datalist>'+ends+LD.rel.map((a,i)=>{
     const A = k => 'data-rl="'+i+'" data-k="'+k+'"';
-    return '<div class="ap-card"><div class="ap-head"><b>Aparelho '+(i+1)+'</b>'+(LD.rel.length>1?'<button type="button" class="ap-del" data-delrl="'+i+'">Remover</button>':'')+'</div><div class="fields">'+
+    return '<div class="ap-card"><div class="ap-head"><b>'+(a.unid?escH(a.unid)+' · ':'')+escH(a.sala||"Aparelho "+(i+1))+'</b>'+(LD.rel.length>1?'<button type="button" class="ap-del" data-delrl="'+i+'">Remover</button>':'')+'</div><div class="fields">'+
+      '<label>Unidade<input type="text" list="unidList" '+A("unid")+' value="'+escH(a.unid||"")+'" placeholder="(opcional)"></label>'+
       '<label>Sala / ambiente<input type="text" '+A("sala")+' value="'+escH(a.sala)+'" placeholder="Ex.: Recepção"></label>'+
       '<label>Marca<input type="text" '+A("marca")+' value="'+escH(a.marca)+'" placeholder="Ex.: Samsung"></label>'+
       '<label>BTU'+selH(A("btu"), BTUS, a.btu)+'</label>'+
+      '<label>Pressão (PSI)<input type="text" inputmode="decimal" '+A("psi")+' value="'+escH(a.psi||"")+'"></label>'+
       '<label>Gás'+selH(A("gas"), GASES, a.gas)+'</label>'+
       '<label>Data<input type="date" '+A("data")+' value="'+escH(a.data)+'"></label>'+
       '<label>Situação'+selH(A("sit"), SITS, a.sit)+'</label>'+
-      '<label class="wide">Observação / solução (opcional)<textarea rows="2" '+A("obs")+'>'+escH(a.obs)+'</textarea></label>'+
+      '<label class="wide">Atualização / observação (opcional)<textarea rows="2" '+A("obs")+'>'+escH(a.obs)+'</textarea></label>'+
       '</div></div>';
   }).join("");
 }
@@ -1303,7 +1310,8 @@ function renderLav(){
 function ldHandler(e){
   const t=e.target, d=t.dataset; if(!d) return;
   if(d.ap!==undefined){ const a=LD.aps[+d.ap]; if(d.r) a.r[d.r]=t.value; else a[d.k]=t.value; ldSave(); }
-  else if(d.rl!==undefined){ LD.rel[+d.rl][d.k]=t.value; ldSave(); }
+  else if(d.rl!==undefined){ LD.rel[+d.rl][d.k]=t.value; if(d.k==="unid" && e.type==="change") renderRel(); ldSave(); }
+  else if(d.rue!==undefined){ LD.relEnd[d.rue]=t.value; ldSave(); }
   else if(d.lv!==undefined){ LD.lav[+d.lv][d.k]=t.value; if(d.k==="btu" && e.type==="change") renderLav(); else lavCalc(); ldSave(); }
   else if(d.chk!==undefined){ LD.chk[+d.chk]=t.checked; ldSave(); }
   else if(d.ld!==undefined){ if(t.id==="lSitPad" && t.value){ $("lCons").value=t.value; } if(t.id.startsWith("w")) lavCalc(); ldSave(); }
@@ -1317,7 +1325,8 @@ document.addEventListener("click", e=>{
 });
 $("apAdd").addEventListener("click", ()=>{ LD.aps.push(newAp()); renderAps(); ldSave(); });
 $("lavAdd").addEventListener("click", ()=>{ const last=LD.lav[LD.lav.length-1]; const n=newLav(); if(last){ n.btu=last.btu; n.tipo=last.tipo; n.marca=last.marca||""; } LD.lav.push(n); renderLav(); ldSave(); });
-$("relAdd").addEventListener("click", ()=>{ const last=LD.rel[LD.rel.length-1]; const n=newRel(); if(last) n.data=last.data; LD.rel.push(n); renderRel(); ldSave(); });
+$("rDataAll").addEventListener("change", e=>{ const v=e.target.value; if(!v) return; LD.rel.forEach(a=>{ a.data=v; }); renderRel(); ldSave(); });
+$("relAdd").addEventListener("click", ()=>{ const last=LD.rel[LD.rel.length-1]; const n=newRel(); if(last){ n.data=last.data; n.unid=last.unid||""; } LD.rel.push(n); renderRel(); ldSave(); });
 // CEP do laudo e do relatório
 document.addEventListener("input", async e=>{
   const t=e.target; if(!t.dataset || !t.dataset.cep) return;
@@ -1333,7 +1342,7 @@ document.addEventListener("input", async e=>{
 $("rNum").addEventListener("input", ()=>{ const v=$("rEnd").value, k=v.indexOf(", "), k2=v.indexOf(" - "); if(k>0 && k2>k) { $("rEnd").value = v.slice(0,k)+", "+$("rNum").value+v.slice(k2); ldSave(); } });
 function ldInit(){
   let o=null; try{ o=JSON.parse(localStorage.getItem(LKEY)||"null"); }catch(_){}
-  if(o){ LD.aps=o.aps||[]; LD.rel=o.rel||[]; LD.lav=o.lav||[]; if(Array.isArray(o.chk)) LD.chk=CHECK.map((c,i)=> o.chk[i]!==undefined ? o.chk[i] : !!c[1]); if(o.f) Object.keys(o.f).forEach(id=>{ const el=$(id); if(el) el.value=o.f[id]; }); }
+  if(o){ LD.aps=o.aps||[]; LD.rel=o.rel||[]; LD.lav=o.lav||[]; LD.relEnd=o.relEnd||{}; if(Array.isArray(o.chk)) LD.chk=CHECK.map((c,i)=> o.chk[i]!==undefined ? o.chk[i] : !!c[1]); if(o.f) Object.keys(o.f).forEach(id=>{ const el=$(id); if(el) el.value=o.f[id]; }); }
   if(!LD.aps.length) LD.aps=[newAp()]; if(!LD.rel.length) LD.rel=[newRel()]; if(!LD.lav.length) LD.lav=[newLav()];
   if(!$("lData").value) $("lData").value=todayISO();
   if(!$("rRef").value){ const d=new Date(); $("rRef").value = MESES[d.getMonth()].replace(/^./,c=>c.toUpperCase())+"/"+d.getFullYear(); }
@@ -1423,12 +1432,19 @@ function buildLaudo(){
 function buildRelat(){
   const st=pdfNew(); pdfHeader(st, "RELATÓRIO DE MANUTENÇÃO");
   pdfPara(st, "Condições dos aparelhos de ar-condicionado – Referente a "+($("rRef").value||""), {bold:true, fs:12, color:C_BLUE, gap:2});
-  pdfPara(st, "Segue o relatório detalhado das condições dos aparelhos de ar-condicionado nas suas instalações, incluindo os locais, as marcas e a data da última manutenção realizada.", {gap:4});
-  pdfKV(st,"Cliente",$("rNome").value); pdfKV(st,"Endereço",$("rEnd").value); st.y+=4;
-  pdfTable(st, [{h:"Sala",w:42},{h:"Marca",w:30,a:"center"},{h:"BTU's",w:20,a:"center"},{h:"Gás",w:18,a:"center"},{h:"Data",w:24,a:"center"},{h:"Situação",w:44,a:"center"}],
-    LD.rel.map(a=>[a.sala||"—", a.marca||"—", a.btu, a.gas, fmtD(a.data), a.sit]), {fs:9.5, red:(ri,ci)=>ci===5 && !/OK|realizada/.test(LD.rel[ri].sit)});
-  const obs=LD.rel.filter(a=>String(a.obs||"").trim());
-  if(obs.length){ pdfSection(st, "Observações e soluções"); obs.forEach(a=>{ pdfPara(st, "•  "+(a.sala||"Aparelho")+": "+a.obs, {indent:2, gap:2.5}); }); }
+  pdfPara(st, "Segue o relatório detalhado das condições dos aparelhos de ar-condicionado nas suas instalações, incluindo os locais, as marcas e a data da última manutenção realizada.", {gap:5});
+  const groups=[]; LD.rel.forEach(a=>{ const k=String(a.unid||"").trim(); let g=groups.find(x=>x.k===k); if(!g){ g={k, items:[]}; groups.push(g); } g.items.push(a); });
+  const cols=[{h:"Sala",w:30},{h:"Marca",w:21,a:"center"},{h:"BTU's",w:17,a:"center"},{h:"Pressão (PSI)",w:19,a:"center"},{h:"Gás",w:15,a:"center"},{h:"Data",w:22,a:"center"},{h:"Atualizações",w:54}];
+  const isOk = a => !String(a.obs||"").trim() && /OK|realizada/i.test(a.sit);
+  groups.forEach(g=>{
+    pdfEnsure(st, 42);
+    pdfKV(st, "Cliente", g.k || $("rNome").value); pdfKV(st, "Endereço", g.k ? (LD.relEnd[g.k]||"") : $("rEnd").value); st.y+=2;
+    pdfTable(st, cols, g.items.map(a=>[a.sala||"—", a.marca||"—", a.btu, a.psi||"—", a.gas, fmtD(a.data), String(a.obs||"").trim() || (a.sit==="Manutenção OK" ? "Ok" : a.sit)]), {fs:9, red:(ri,ci)=>ci===6 && !isOk(g.items[ri]), after:7});
+  });
+  pdfSection(st, "Observações importantes");
+  pdfPara(st, "•  Recomenda-se a realização das manutenções indicadas na coluna de atualizações das tabelas acima.", {indent:2, gap:1.5});
+  pdfPara(st, "•  É importante manter a manutenção regular para garantir a eficiência e a durabilidade dos equipamentos.", {indent:2, gap:6});
+  pdfPara(st, "Atenciosamente,", {gap:1}); pdfPara(st, "Gelar BR – "+fmtD(todayISO()), {bold:true});
   pdfFooter(st); return st.doc;
 }
 function buildLav(){
@@ -1459,22 +1475,25 @@ ldInit();
 
 // ===== Contratos (salvos no servidor) =====
 let CT = {list:[], cur:null};
-const newCtAp = () => ({amb:"", desc:"Split Hi-wall", marca:"", modelo:"", btu:"9000", gas:"R410A", fix:"", rot:""});
+const newCtAp = () => ({amb:"", desc:"Split Hi-wall", marca:"", modelo:"", btu:"9000", gas:"R410A", psi:"", fix:"", rot:""});
+const newCtUn = () => ({nome:"", end:"", aps:[newCtAp()]});
+const ctUnits = c => (c.unids && c.unids.length) ? c.unids : [{nome:"", end:"", aps:c.aps||[]}];
+const ctCount = c => ctUnits(c).reduce((a,u)=>a+(u.aps||[]).length,0);
 function ctMsg(t, bad){ $("ctMsg").textContent=t; $("ctMsg").style.color = bad ? "var(--bad)" : ""; }
 async function ctApi(body){
-  const pin="";
-  let j; try{ const r=await fetch("api-contratos.php",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(Object.assign({pin},body))}); j=await r.json(); }catch(_){ throw new Error("Sem conexão com o servidor."); }
+  let j; try{ const r=await fetch("api-contratos.php",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}); j=await r.json(); }catch(_){ throw new Error("Sem conexão com o servidor."); }
   if(!j.ok) throw new Error(j.erro||"Erro ao salvar.");
   CT.list=j.contratos||[]; renderCtList(); return j;
 }
 function renderCtList(){
   const L=[...CT.list].sort((a,b)=>String(a.nome).localeCompare(String(b.nome)));
-  $("ctList").innerHTML = L.length ? L.map(c=>'<div class="ct-item"><div><b>'+escH(c.nome)+'</b><small>'+escH([c.cidade, (c.aps||[]).length+" aparelho(s)", c.valor? "R$ "+c.valor+"/mês":"", c.dia].filter(Boolean).join(" · "))+'</small></div><button type="button" data-ctopen="'+escH(c.id)+'">Abrir</button></div>').join("") : '<p class="note">Nenhum contrato ainda.</p>';
+  $("ctList").innerHTML = L.length ? L.map(c=>{ const nu=ctUnits(c).length; return '<div class="ct-item"><div><b>'+escH(c.nome)+'</b><small>'+escH([c.cidade, nu>1? nu+" unidades":"", ctCount(c)+" aparelho(s)", c.valor? "R$ "+c.valor+"/mês":"", c.dia].filter(Boolean).join(" · "))+'</small></div><button type="button" data-ctopen="'+escH(c.id)+'">Abrir</button></div>'; }).join("") : '<p class="note">Nenhum contrato ainda.</p>';
 }
 const CTF = ["nome","doc","cep","num","end","comp","bairro","cidade","cont","tel","valor","dia","per","obs"];
 const ctId = k => "c"+k.charAt(0).toUpperCase()+k.slice(1);
 function ctOpen(c){
-  CT.cur = c ? JSON.parse(JSON.stringify(c)) : {id:"", aps:[newCtAp()], per:"30"};
+  CT.cur = c ? JSON.parse(JSON.stringify(c)) : {id:"", per:"30", unids:[newCtUn()]};
+  CT.cur.unids = ctUnits(CT.cur); delete CT.cur.aps;
   CTF.forEach(k=>{ const el=$(ctId(k)); if(el) el.value = CT.cur[k]!=null ? CT.cur[k] : (k==="per"?"30":""); });
   $("ctTitle").textContent = c ? "Contrato – "+c.nome : "Novo contrato";
   $("ctDel").style.display = c ? "" : "none";
@@ -1482,29 +1501,42 @@ function ctOpen(c){
 }
 function ctRead(){ CTF.forEach(k=>{ const el=$(ctId(k)); if(el) CT.cur[k]=el.value.trim(); }); return CT.cur; }
 function renderCtAps(){
-  $("ctAps").innerHTML = CT.cur.aps.map((a,i)=>{
-    const A = k => 'data-ct="'+i+'" data-k="'+k+'"';
-    return '<div class="ap-card"><div class="ap-head"><b>Aparelho '+(i+1)+'</b>'+(CT.cur.aps.length>1?'<button type="button" class="ap-del" data-delct="'+i+'">Remover</button>':'')+'</div><div class="fields">'+
-      '<label>Sala / ambiente<input type="text" '+A("amb")+' value="'+escH(a.amb)+'" placeholder="Ex.: Recepção"></label>'+
-      '<label>Descrição'+selH(A("desc"), APDESC, a.desc)+'</label>'+
-      '<label>Marca<input type="text" '+A("marca")+' value="'+escH(a.marca)+'"></label>'+
-      '<label>Modelo<input type="text" '+A("modelo")+' value="'+escH(a.modelo)+'"></label>'+
-      '<label>BTU'+selH(A("btu"), BTUS, a.btu)+'</label>'+
-      '<label>Gás'+selH(A("gas"), GASES, a.gas)+'</label>'+
-      '<label>Pessoas fixas<input type="text" inputmode="numeric" '+A("fix")+' value="'+escH(a.fix)+'"></label>'+
-      '<label>Pessoas rotativas<input type="text" inputmode="numeric" '+A("rot")+' value="'+escH(a.rot)+'"></label>'+
-      '</div></div>';
+  const one = CT.cur.unids.length===1;
+  $("ctAps").innerHTML = CT.cur.unids.map((u,ui)=>{
+    const U = k => 'data-cu="'+ui+'" data-ck="'+k+'"';
+    const aps = u.aps.map((a,ai)=>{
+      const A = k => 'data-cu="'+ui+'" data-ca="'+ai+'" data-k="'+k+'"';
+      return '<div class="ap-card"><div class="ap-head"><b>'+escH(a.amb||"Aparelho "+(ai+1))+'</b>'+(u.aps.length>1?'<button type="button" class="ap-del" data-delca="'+ui+':'+ai+'">Remover</button>':'')+'</div><div class="fields">'+
+        '<label>Sala / ambiente<input type="text" '+A("amb")+' value="'+escH(a.amb)+'" placeholder="Ex.: Recepção"></label>'+
+        '<label>Descrição'+selH(A("desc"), APDESC, a.desc)+'</label>'+
+        '<label>Marca<input type="text" '+A("marca")+' value="'+escH(a.marca)+'"></label>'+
+        '<label>Modelo<input type="text" '+A("modelo")+' value="'+escH(a.modelo)+'"></label>'+
+        '<label>BTU'+selH(A("btu"), BTUS, a.btu)+'</label>'+
+        '<label>Gás'+selH(A("gas"), GASES, a.gas)+'</label>'+
+        '<label>Última pressão (PSI)<input type="text" inputmode="decimal" '+A("psi")+' value="'+escH(a.psi||"")+'"></label>'+
+        '<label>Pessoas fixas<input type="text" inputmode="numeric" '+A("fix")+' value="'+escH(a.fix)+'"></label>'+
+        '<label>Pessoas rotativas<input type="text" inputmode="numeric" '+A("rot")+' value="'+escH(a.rot)+'"></label>'+
+        '</div></div>';
+    }).join("");
+    return '<details class="un-card"'+(one?' open':'')+'><summary><b>'+escH(u.nome||"Unidade "+(ui+1))+'</b> · '+u.aps.length+' aparelho(s)</summary><div class="fields">'+
+      '<label>Nome da unidade<input type="text" '+U("nome")+' value="'+escH(u.nome)+'" placeholder="Ex.: Carinho de Bicho – Vila Ema"></label>'+
+      '<label class="wide">Endereço da unidade<input type="text" '+U("end")+' value="'+escH(u.end)+'"></label></div>'+aps+
+      '<button type="button" class="btn-add" data-addca="'+ui+'">+ Aparelho nesta unidade</button>'+
+      (one?'':'<button type="button" class="ap-del" style="margin-top:8px" data-delcu="'+ui+'">Remover unidade</button>')+'</details>';
   }).join("");
 }
-function ctHandler(e){ const d=e.target.dataset||{}; if(d.ct!==undefined && CT.cur){ CT.cur.aps[+d.ct][d.k]=e.target.value; } }
+function ctHandler(e){ const d=e.target.dataset||{}; if(!CT.cur || d.cu===undefined) return; const u=CT.cur.unids[+d.cu]; if(!u) return; if(d.ca!==undefined) u.aps[+d.ca][d.k]=e.target.value; else if(d.ck) u[d.ck]=e.target.value; }
 document.addEventListener("input", ctHandler); document.addEventListener("change", ctHandler);
 document.addEventListener("click", e=>{ const d=e.target.dataset||{};
   if(d.ctopen){ ctOpen(CT.list.find(c=>c.id===d.ctopen)); }
-  if(d.delct!==undefined && CT.cur){ CT.cur.aps.splice(+d.delct,1); renderCtAps(); }
+  if(!CT.cur) return;
+  if(d.addca!==undefined){ CT.cur.unids[+d.addca].aps.push(newCtAp()); renderCtAps(); const det=$("ctAps").querySelectorAll(".un-card")[+d.addca]; if(det) det.open=true; }
+  if(d.delca!==undefined){ const [ui,ai]=d.delca.split(":").map(Number); CT.cur.unids[ui].aps.splice(ai,1); renderCtAps(); const det=$("ctAps").querySelectorAll(".un-card")[ui]; if(det) det.open=true; }
+  if(d.delcu!==undefined){ if(!confirm("Remover esta unidade e os aparelhos dela?")) return; CT.cur.unids.splice(+d.delcu,1); renderCtAps(); }
 });
 $("ctLoad").addEventListener("click", async ()=>{ try{ ctMsg("Carregando..."); await ctApi({acao:"listar"}); ctMsg("Contratos carregados."); }catch(err){ ctMsg(err.message, true); } });
 $("ctNew").addEventListener("click", ()=>ctOpen(null));
-$("ctApAdd").addEventListener("click", ()=>{ CT.cur.aps.push(newCtAp()); renderCtAps(); });
+$("ctUnAdd").addEventListener("click", ()=>{ CT.cur.unids.push(newCtUn()); renderCtAps(); const all=$("ctAps").querySelectorAll(".un-card"); if(all.length) all[all.length-1].open=true; });
 $("ctSave").addEventListener("click", async ()=>{ const c=ctRead(); if(!c.nome){ toast("Preencha o nome do cliente.", true); $("cNome").focus(); return; }
   try{ const j=await ctApi({acao:"salvar", contrato:c}); const sv=j.contratos.find(x=>x.nome===c.nome && (!c.id || x.id===c.id)) || j.contratos[j.contratos.length-1]; CT.cur.id=sv.id; $("ctDel").style.display=""; $("ctTitle").textContent="Contrato – "+c.nome; toast("Contrato salvo."); }catch(err){ toast(err.message, true); } });
 $("ctDel").addEventListener("click", async ()=>{ if(!CT.cur || !CT.cur.id) return; if(!confirm("Excluir o contrato de "+CT.cur.nome+"? Isso não pode ser desfeito.")) return;
@@ -1513,12 +1545,16 @@ $("ctRel").addEventListener("click", ()=>{ const c=ctRead(); if(!c.nome){ toast(
   $("rNome").value=c.nome; $("rNum").value=c.num||"";
   $("rEnd").value=[[c.end,c.num].filter(Boolean).join(", "), c.bairro, c.cidade].filter(Boolean).join(" - ")+(c.cep?", "+c.cep:"");
   const d=new Date(); $("rRef").value = MESES[d.getMonth()].replace(/^./,x=>x.toUpperCase())+"/"+d.getFullYear();
-  LD.rel = c.aps.map(a=>({sala:a.amb, marca:a.marca, btu:a.btu, gas:a.gas, data:todayISO(), sit:"Manutenção OK", obs:""}));
-  renderRel(); ldSave(); setMode("relat"); window.scrollTo(0,0); toast("Relatório preenchido. Ajuste a situação de cada aparelho."); });
+  LD.relEnd={}; LD.rel=[];
+  c.unids.forEach(u=>{ const k=String(u.nome||"").trim(); if(k) LD.relEnd[k]=u.end||""; (u.aps||[]).forEach(a=>LD.rel.push({unid:k, sala:a.amb, marca:a.marca, btu:a.btu, psi:a.psi||"", gas:a.gas, data:todayISO(), sit:"Manutenção OK", obs:""})); });
+  if(!LD.rel.length) LD.rel=[newRel()];
+  renderRel(); ldSave(); setMode("relat"); window.scrollTo(0,0); toast("Relatório preenchido. Ajuste pressão e situação de cada aparelho."); });
 $("ctLaudo").addEventListener("click", ()=>{ const c=ctRead(); if(!c.nome){ toast("Preencha o nome do cliente.", true); return; }
   [["lNome",c.nome],["lDoc",c.doc],["lCep",c.cep],["lEnd",c.end],["lNum",c.num],["lComp",c.comp],["lBairro",c.bairro],["lCidade",c.cidade],["lAcomp",c.cont]].forEach(([id,v])=>{ $(id).value=v||""; });
   $("lPer").value = ["30","60","90","180","365"].includes(String(c.per)) ? String(c.per) : "90"; $("lData").value=todayISO();
-  LD.aps = c.aps.map(a=>({desc:a.desc||"Split Hi-wall", fab:a.marca, modelo:a.modelo, btu:a.btu, amb:a.amb, fix:a.fix, rot:a.rot, r:{gas:a.gas}}));
+  const multi=c.unids.length>1;
+  LD.aps = []; c.unids.forEach(u=>(u.aps||[]).forEach(a=>LD.aps.push({desc:a.desc||"Split Hi-wall", fab:a.marca, modelo:a.modelo, btu:a.btu, amb:(multi&&u.nome? u.nome+" – ":"")+(a.amb||""), fix:a.fix, rot:a.rot, r:{gas:a.gas, psi:a.psi||""}})));
+  if(!LD.aps.length) LD.aps=[newAp()];
   renderAps(); ldSave(); setMode("laudo"); window.scrollTo(0,0); toast("Laudo preenchido com os dados do contrato."); });
 ctApi({acao:"listar"}).catch(()=>{});
 // Abas: completo x por valor
