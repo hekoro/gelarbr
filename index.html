@@ -10,6 +10,24 @@ body.mode-valor .full-only{display:none !important}
 section h2{margin-bottom:14px}
 .tabs button{min-width:45%}
 .laudo-only,.relat-only,.lav-only,.contr-only{display:none}
+.tec-only{display:none}
+body.mode-tec .tec-only{display:block}
+body.mode-tec .grid, body.mode-tec #mbar{display:none !important}
+body.tec-link #modeTabs{display:none !important}
+.tbtns{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0 4px}
+.tbtn{padding:15px 4px;border-radius:12px;border:1.5px solid var(--line);background:var(--surface);font-weight:700;font-size:1.02rem;color:var(--fg);cursor:pointer}
+.tbtn.on-ok{background:#1d7a4c;color:#fff;border-color:transparent}
+.tbtn.on-lav{background:var(--blue);color:#fff;border-color:transparent}
+.tbtn.on-bad{background:var(--bad);color:#fff;border-color:transparent}
+.tchips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.tchip{padding:9px 13px;border-radius:999px;border:1px solid var(--line);background:var(--surface);font-size:.92rem;color:var(--fg);cursor:pointer}
+.tchip.on{background:var(--bad);color:#fff;border-color:transparent}
+.tpsi{display:flex;align-items:center;gap:8px}
+.tpsi button{width:52px;height:46px;border-radius:10px;border:1px solid var(--line);background:var(--blue-soft);font-size:1.4rem;font-weight:700;color:var(--blue);cursor:pointer}
+.tpsi input{flex:1;text-align:center;font-size:1.25rem;font-weight:700;height:46px}
+.tprog{height:10px;background:var(--line);border-radius:6px;overflow:hidden;margin-top:10px}
+.tprog i{display:block;height:100%;width:0;background:#1d7a4c;transition:width .2s}
+.tall{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:4px 0 6px}
 .un-card{border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:12px 0;background:var(--surface)}
 .un-card > summary{cursor:pointer;padding:4px 0 10px;font-size:1rem}
 body.mode-contr .contr-only{display:block}
@@ -190,6 +208,20 @@ details[open] summary{margin-bottom:14px}
 <div class="inner">
   <div class="tabs" id="modeTabs"><button type="button" data-mode="full" class="on">Orçamento detalhado</button><button type="button" data-mode="valor">Orçamento por aproximação</button><button type="button" data-mode="lav">Lavagem e higienização</button><button type="button" data-mode="laudo">Laudo técnico</button><button type="button" data-mode="contr">Contratos</button><button type="button" data-mode="relat">Relatório de manutenção</button></div>
   
+<div class="doc-panel tec-only">
+  <section>
+    <h2>Visita técnica</h2>
+    <div class="fields">
+      <label class="wide">Contrato<select id="tCt"></select></label>
+      <label>Data da visita<input id="tData" type="date"></label>
+      <label>Seu nome<input id="tNome" type="text" placeholder="Ex.: Daniel"></label>
+    </div>
+    <p class="note" id="tMsg" style="margin-top:10px"></p>
+    <div class="tprog"><i id="tProg"></i></div>
+  </section>
+  <div id="tList"></div>
+  <button type="button" class="btn-pdf" id="tSave" style="margin-top:12px">Salvar visita</button>
+</div>
 <div class="doc-panel contr-only">
   <section>
     <h2>Contratos salvos</h2>
@@ -203,6 +235,7 @@ details[open] summary{margin-bottom:14px}
     <h2>Contratos de manutenção</h2>
     <div id="ctList"></div>
     <button type="button" class="btn-add" id="ctNew">+ Novo contrato</button>
+    <button type="button" class="btn-add" id="ctTecLink" style="margin-top:8px">Copiar link para o técnico</button>
   </section>
   <section id="ctForm" style="display:none">
     <h2 id="ctTitle">Contrato</h2>
@@ -226,6 +259,7 @@ details[open] summary{margin-bottom:14px}
     <div id="ctAps"></div>
     <button type="button" class="btn-add" id="ctUnAdd">+ Adicionar unidade</button>
     <div class="fields" style="margin-top:16px"><label>Data da manutenção<input id="ctData" type="date"></label><label>Referente ao mês<select id="ctMes"></select></label></div>
+    <p class="note" id="ctVis" style="margin-top:8px"></p>
     <div style="display:grid;gap:10px;margin-top:14px">
       <button type="button" class="btn-pdf" id="ctSave">Salvar contrato</button>
       <button type="button" class="btn-pdf" id="ctRel" style="background:var(--navy)">Fazer relatório do mês selecionado</button>
@@ -1495,7 +1529,7 @@ async function ctApi(body){
 }
 function renderCtList(){
   const L=[...CT.list].sort((a,b)=>String(a.nome).localeCompare(String(b.nome)));
-  $("ctList").innerHTML = L.length ? L.map(c=>{ const nu=ctUnits(c).length; return '<div class="ct-item"><div><b>'+escH(c.nome)+'</b><small>'+escH([c.cidade, nu>1? nu+" unidades":"", ctCount(c)+" aparelho(s)", c.valor? "R$ "+c.valor+"/mês":"", c.dia].filter(Boolean).join(" · "))+'</small></div><button type="button" data-ctopen="'+escH(c.id)+'">Abrir</button></div>'; }).join("") : '<p class="note">Nenhum contrato ainda.</p>';
+  $("ctList").innerHTML = L.length ? L.map(c=>{ const nu=ctUnits(c).length; return '<div class="ct-item"><div><b>'+escH(c.nome)+'</b><small>'+escH([c.cidade, nu>1? nu+" unidades":"", ctCount(c)+" aparelho(s)", c.valor? "R$ "+c.valor+"/mês":"", c.dia, c.visita? "visita "+fmtD(c.visita.data):""].filter(Boolean).join(" · "))+'</small></div><button type="button" data-ctopen="'+escH(c.id)+'">Abrir</button></div>'; }).join("") : '<p class="note">Nenhum contrato ainda.</p>';
 }
 const CTF = ["nome","doc","cep","num","end","comp","bairro","cidade","cont","tel","valor","dia","per","obs"];
 const ctId = k => "c"+k.charAt(0).toUpperCase()+k.slice(1);
@@ -1505,6 +1539,7 @@ function ctOpen(c){
   CTF.forEach(k=>{ const el=$(ctId(k)); if(el) el.value = CT.cur[k]!=null ? CT.cur[k] : (k==="per"?"30":""); });
   $("ctTitle").textContent = c ? "Contrato – "+c.nome : "Novo contrato";
   $("ctDel").style.display = c ? "" : "none";
+  const vis=CT.cur.visita; $("ctVis").textContent = vis ? "Visita do técnico"+(vis.tecnico?" ("+vis.tecnico+")":"")+" em "+fmtD(vis.data)+" · referente a "+vis.mes+" · "+Object.values(vis.itens||{}).filter(x=>x.done).length+" de "+ctCount(CT.cur)+" aparelhos conferidos. O relatório usa esses dados." : "Ainda não há visita do técnico registrada."; if(vis && vis.data){ $("ctData").value=vis.data; $("ctData").dispatchEvent(new Event("change")); }
   $("ctForm").style.display=""; renderCtAps(); $("ctForm").scrollIntoView({behavior:"smooth", block:"start"});
 }
 function ctRead(){ CTF.forEach(k=>{ const el=$(ctId(k)); if(el) CT.cur[k]=el.value.trim(); }); return CT.cur; }
@@ -1546,7 +1581,7 @@ $("ctLoad").addEventListener("click", async ()=>{ try{ ctMsg("Carregando..."); a
 $("ctNew").addEventListener("click", ()=>ctOpen(null));
 $("ctUnAdd").addEventListener("click", ()=>{ CT.cur.unids.push(newCtUn()); renderCtAps(); const all=$("ctAps").querySelectorAll(".un-card"); if(all.length) all[all.length-1].open=true; });
 $("ctSave").addEventListener("click", async ()=>{ const c=ctRead(); if(!c.nome){ toast("Preencha o nome do cliente.", true); $("cNome").focus(); return; }
-  try{ const j=await ctApi({acao:"salvar", contrato:c}); const sv=j.contratos.find(x=>x.nome===c.nome && (!c.id || x.id===c.id)) || j.contratos[j.contratos.length-1]; CT.cur.id=sv.id; $("ctDel").style.display=""; $("ctTitle").textContent="Contrato – "+c.nome; toast("Contrato salvo."); }catch(err){ toast(err.message, true); } });
+  try{ if(c.id){ await ctApi({acao:"listar"}); const srv=CT.list.find(x=>x.id===c.id); if(srv && srv.visita) c.visita=srv.visita; } const j=await ctApi({acao:"salvar", contrato:c}); const sv=j.contratos.find(x=>x.nome===c.nome && (!c.id || x.id===c.id)) || j.contratos[j.contratos.length-1]; CT.cur.id=sv.id; $("ctDel").style.display=""; $("ctTitle").textContent="Contrato – "+c.nome; toast("Contrato salvo."); }catch(err){ toast(err.message, true); } });
 $("ctDel").addEventListener("click", async ()=>{ if(!CT.cur || !CT.cur.id) return; if(!confirm("Excluir o contrato de "+CT.cur.nome+"? Isso não pode ser desfeito.")) return;
   try{ await ctApi({acao:"excluir", id:CT.cur.id}); $("ctForm").style.display="none"; CT.cur=null; toast("Contrato excluído."); }catch(err){ toast(err.message, true); } });
 $("ctRel").addEventListener("click", ()=>{ const c=ctRead(); if(!c.nome){ toast("Preencha o nome do cliente.", true); return; }
@@ -1554,7 +1589,8 @@ $("ctRel").addEventListener("click", ()=>{ const c=ctRead(); if(!c.nome){ toast(
   $("rEnd").value=[[c.end,c.num].filter(Boolean).join(", "), c.bairro, c.cidade].filter(Boolean).join(" - ")+(c.cep?", "+c.cep:"");
   $("rRef").value = $("ctMes").value;
   LD.relEnd={}; LD.rel=[];
-  c.unids.forEach(u=>{ const k=String(u.nome||"").trim(); if(k) LD.relEnd[k]=u.end||""; (u.aps||[]).forEach(a=>LD.rel.push({unid:k, sala:a.amb, marca:a.marca, btu:a.btu, psi:a.psi||"", gas:a.gas, data:($("ctData").value||todayISO()), sit:"Manutenção OK", obs:""})); });
+  const vis=(c.visita && c.visita.mes===$("ctMes").value) ? c.visita : null;
+  c.unids.forEach((u,ui)=>{ const k=String(u.nome||"").trim(); if(k) LD.relEnd[k]=u.end||""; (u.aps||[]).forEach((a,ai)=>{ const x=(vis && vis.itens && vis.itens[ui+":"+ai]) || {}; LD.rel.push({unid:k, sala:a.amb, marca:a.marca, btu:a.btu, psi:(x.psi!=null && x.psi!=="" ? x.psi : (a.psi||"")), gas:a.gas, data:($("ctData").value||todayISO()), sit:(x.done && x.sit) || "Manutenção OK", obs:x.obs||""}); }); });
   if(!LD.rel.length) LD.rel=[newRel()];
   renderRel(); ldSave(); setMode("relat"); window.scrollTo(0,0); toast("Relatório preenchido. Ajuste pressão e situação de cada aparelho."); });
 $("ctLaudo").addEventListener("click", ()=>{ const c=ctRead(); if(!c.nome){ toast("Preencha o nome do cliente.", true); return; }
@@ -1573,6 +1609,7 @@ function setMode(m){
   document.body.classList.toggle("mode-relat", m==="relat");
   document.body.classList.toggle("mode-lav", m==="lav");
   document.body.classList.toggle("mode-contr", m==="contr");
+  document.body.classList.toggle("mode-tec", m==="tec");
   if(m==="contr" && typeof ctApi==="function") ctApi({acao:"listar"}).catch(e=>ctMsg(e.message,true));
   document.querySelectorAll("#modeTabs button").forEach(b=>b.classList.toggle("on", b.dataset.mode===m));
   try{ localStorage.setItem("gelar-mode", m); }catch(_){}
@@ -1582,6 +1619,72 @@ function setMode(m){
 document.querySelectorAll("#modeTabs button").forEach(b=>b.addEventListener("click", ()=>setMode(b.dataset.mode)));
 $("valorTotal").addEventListener("input", e=>{ $("finalPrice").value = e.target.value; $("finalPrice").dispatchEvent(new Event("input",{bubbles:true})); });
 let _m = "full"; try{ _m = localStorage.getItem("gelar-mode") || "full"; }catch(_){}
+if(_m==="tec") _m="full";
 setMode(_m);
+// ===== Modo técnico (link ?tecnico) =====
+const TPROB = ["Precisa de limpeza","Dreno entupido","Equipamento sem gás","Vazamento de gás","Ruído anormal","Não liga","Não gela","Outro"];
+const TEC = {c:null, v:null};
+const mesOf = iso => { const [y,m]=String(iso).split("-"); return MESES[+m-1].replace(/^./,x=>x.toUpperCase())+"/"+y; };
+function tMsg(t,bad){ $("tMsg").textContent=t; $("tMsg").style.color=bad?"var(--bad)":""; }
+function tFill(){ const sel=$("tCt"), cur=sel.value; sel.innerHTML='<option value="">— escolha o contrato —</option>'+[...CT.list].sort((a,b)=>String(a.nome).localeCompare(String(b.nome))).map(c=>'<option value="'+escH(c.id)+'">'+escH(c.nome)+'</option>').join(""); if(cur) sel.value=cur; }
+function tCount(){ let n=0,t=0; TEC.c.unids.forEach((u,ui)=>u.aps.forEach((a,ai)=>{ t++; const x=TEC.v.itens[ui+":"+ai]; if(x && x.done) n++; })); return [n,t]; }
+function tProgress(){ if(!TEC.c) return; const [n,t]=tCount(); tMsg(n===t ? "Todos os "+t+" aparelhos conferidos. Toque em Salvar visita." : n+" de "+t+" aparelhos conferidos."); $("tProg").style.width=(t? Math.round(n/t*100):0)+"%";
+  TEC.c.unids.forEach((u,ui)=>{ const el=$("tsum-"+ui), det=$("tu-"+ui); const f=u.aps.filter((a,ai)=>!(TEC.v.itens[ui+":"+ai]||{}).done).length; if(el){ el.textContent = f ? "faltam "+f+" de "+u.aps.length : "✓ completo"; el.style.color = f ? "var(--bad)" : "#1d7a4c"; el.style.fontWeight="700"; } if(det){ det.style.border = "2px solid "+(f ? "var(--bad)" : "#1d7a4c"); } }); }
+function tSaveLocal(){ if(TEC.c) try{ localStorage.setItem("gelar-tec-"+TEC.c.id, JSON.stringify(TEC.v)); }catch(_){} }
+function tCard(ui,ai){
+  const a=TEC.c.unids[ui].aps[ai], k=ui+":"+ai, x=TEC.v.itens[k]||{};
+  const st = !x.done ? "" : x.sit==="Manutenção OK" ? "ok" : x.sit==="Higienização realizada" ? "lav" : "bad";
+  const psi = (x.psi!=null && x.psi!=="") ? x.psi : (a.psi||"");
+  const B=(act,lab)=>'<button type="button" class="tbtn'+(st===act?' on-'+act:'')+'" data-tact="'+act+'" data-tk="'+k+'">'+lab+'</button>';
+  return '<div class="ap-card" id="tc-'+ui+'-'+ai+'" style="border:2px '+(st ? 'solid '+(st==="bad"?'var(--bad)':'#1d7a4c') : 'dashed var(--bad)')+'"><div class="ap-head"><b>'+escH(a.amb||"Aparelho "+(ai+1))+'</b><small style="color:var(--muted)">'+escH([a.marca, a.btu+" BTU", a.gas].filter(Boolean).join(" · "))+'</small>'+(st?'':'<span style="color:var(--bad);font-weight:700;font-size:.85rem;margin-left:auto">Falta conferir</span>')+'</div>'+
+    '<div class="tbtns">'+B("ok","✓ OK")+B("lav","Lavado")+B("bad","Problema")+'</div>'+
+    (st==="bad" ? '<div class="tchips">'+TPROB.map(p=>'<button type="button" class="tchip'+(x.sit===p?' on':'')+'" data-tprob="'+escH(p)+'" data-tk="'+k+'">'+escH(p)+'</button>').join("")+'</div><label class="lbl">Observação (opcional)<textarea rows="2" data-tk="'+k+'" data-tf="obs" placeholder="Ex.: dreno entupido dentro da parede">'+escH(x.obs||"")+'</textarea></label>' : '')+
+    '<div class="lbl" style="margin-top:8px">Pressão (PSI)<div class="tpsi"><button type="button" data-tpsi="-5" data-tk="'+k+'">−</button><input type="text" inputmode="decimal" data-tk="'+k+'" data-tf="psi" value="'+escH(psi)+'"><button type="button" data-tpsi="5" data-tk="'+k+'">+</button></div></div></div>';
+}
+function tRender(){
+  const one=TEC.c.unids.length===1;
+  $("tList").innerHTML = TEC.c.unids.map((u,ui)=>'<details class="un-card" id="tu-'+ui+'"'+(one?' open':'')+'><summary><b>'+escH(u.nome||TEC.c.nome)+'</b> · <span id="tsum-'+ui+'"></span></summary>'+(u.end?'<p class="note" style="margin:0 0 8px">'+escH(u.end)+'</p>':'')+
+    '<div class="tall"><button type="button" class="btn-add" data-tall="ok:'+ui+'">✓ Tudo OK</button><button type="button" class="btn-add" data-tall="lav:'+ui+'">Tudo lavado</button></div>'+
+    u.aps.map((a,ai)=>tCard(ui,ai)).join("")+'</details>').join("");
+  tProgress();
+}
+function tLoad(){
+  const c=CT.list.find(x=>x.id===$("tCt").value); if(!c){ TEC.c=null; $("tList").innerHTML=""; tMsg(""); $("tProg").style.width="0"; return; }
+  TEC.c=JSON.parse(JSON.stringify(c)); TEC.c.unids=ctUnits(TEC.c);
+  const mes=mesOf($("tData").value||todayISO()); let draft=null; try{ draft=JSON.parse(localStorage.getItem("gelar-tec-"+c.id)||"null"); }catch(_){}
+  if(draft && draft.mes===mes) TEC.v=draft; else if(c.visita && c.visita.mes===mes) TEC.v=JSON.parse(JSON.stringify(c.visita)); else TEC.v={data:$("tData").value||todayISO(), mes, tecnico:$("tNome").value, itens:{}};
+  tRender();
+}
+function tItem(k){ const [ui,ai]=k.split(":").map(Number); const a=TEC.c.unids[ui].aps[ai]; const x=TEC.v.itens[k]||(TEC.v.itens[k]={}); if(x.psi==null||x.psi==="") x.psi=a.psi||""; return [x,ui,ai]; }
+document.addEventListener("click", e=>{
+  if(!TEC.c || !document.body.classList.contains("mode-tec")) return;
+  const all=e.target.closest("[data-tall]");
+  if(all){ const [act,ui]=all.dataset.tall.split(":"); TEC.c.unids[+ui].aps.forEach((a,ai)=>{ const [x]=tItem(ui+":"+ai); x.sit = act==="ok" ? "Manutenção OK" : "Higienização realizada"; x.done=true; }); tSaveLocal(); tRender(); const d=$("tu-"+ui); if(d) d.open=true; return; }
+  const b=e.target.closest("[data-tact],[data-tprob],[data-tpsi]"); if(!b) return;
+  const [x,ui,ai]=tItem(b.dataset.tk);
+  if(b.dataset.tact){ x.sit = b.dataset.tact==="ok" ? "Manutenção OK" : b.dataset.tact==="lav" ? "Higienização realizada" : (TPROB.includes(x.sit) ? x.sit : "Outro"); x.done=true; }
+  if(b.dataset.tprob){ x.sit=b.dataset.tprob; x.done=true; }
+  if(b.dataset.tpsi){ x.psi=String(Math.max(0,(num(x.psi)||0)+(+b.dataset.tpsi))); }
+  const el=$("tc-"+ui+"-"+ai); if(el) el.outerHTML=tCard(ui,ai); tSaveLocal(); tProgress();
+});
+document.addEventListener("input", e=>{ const d=e.target.dataset||{}; if(!TEC.c || !d.tk || !d.tf) return; const [x]=tItem(d.tk); x[d.tf]=e.target.value; tSaveLocal(); });
+$("tSave").addEventListener("click", async ()=>{
+  if(!TEC.c){ toast("Escolha o contrato.", true); return; }
+  if(!$("tNome").value.trim()){ toast("Digite seu nome.", true); $("tNome").focus(); return; }
+  TEC.v.data=$("tData").value||todayISO(); TEC.v.mes=mesOf(TEC.v.data); TEC.v.tecnico=$("tNome").value.trim(); TEC.v.atualizado=new Date().toISOString();
+  try{ tMsg("Salvando..."); await ctApi({acao:"listar"}); const srv=CT.list.find(x=>x.id===TEC.c.id); if(!srv) throw new Error("Contrato não encontrado.");
+    const c=JSON.parse(JSON.stringify(srv)); c.unids=ctUnits(c); delete c.aps; c.visita=TEC.v;
+    Object.entries(TEC.v.itens).forEach(([k,x])=>{ const [ui,ai]=k.split(":").map(Number); const a=c.unids[ui] && c.unids[ui].aps[ai]; if(a && x.done && String(x.psi||"").trim()) a.psi=x.psi; });
+    await ctApi({acao:"salvar", contrato:c}); try{ localStorage.removeItem("gelar-tec-"+c.id); }catch(_){}
+    const [n,t]=tCount(); if(n<t){ const falt=[]; TEC.c.unids.forEach((u,ui)=>{ const f=u.aps.filter((a,ai)=>!(TEC.v.itens[ui+":"+ai]||{}).done).length; if(f){ falt.push((u.nome||TEC.c.nome)+" ("+f+")"); const d=$("tu-"+ui); if(d) d.open=true; } }); tMsg("Salvo, mas faltam "+(t-n)+" aparelhos: "+falt.join(", "), true); toast("Atenção: faltam "+(t-n)+" aparelhos para conferir.", true); const first=document.querySelector("#tList .ap-card[style*=dashed]"); if(first) first.scrollIntoView({behavior:"smooth", block:"center"}); } else { tMsg("Visita salva: todos os "+t+" aparelhos conferidos."); toast("Visita salva. O escritório já pode gerar o relatório."); }
+  }catch(err){ tMsg(err.message, true); toast(err.message, true); }
+});
+$("ctTecLink").addEventListener("click", async ()=>{ const u=location.origin+location.pathname+"?tecnico"; try{ await navigator.clipboard.writeText(u); toast("Link copiado: "+u); }catch(_){ toast("Link do técnico: "+u); } });
+(function(){
+  $("tData").value=todayISO(); try{ $("tNome").value=localStorage.getItem("gelar-tec-nome")||""; }catch(_){}
+  $("tNome").addEventListener("input", e=>{ try{ localStorage.setItem("gelar-tec-nome", e.target.value); }catch(_){} });
+  $("tCt").addEventListener("change", tLoad); $("tData").addEventListener("change", ()=>{ if(TEC.c) tLoad(); });
+  if(/[?&]tecnico/.test(location.search)){ document.body.classList.add("tec-link"); setMode("tec"); ctApi({acao:"listar"}).then(()=>{ tFill(); if(CT.list.length===1){ $("tCt").value=CT.list[0].id; tLoad(); } }).catch(err=>tMsg(err.message,true)); }
+})();
 </script>
 </body></html>
