@@ -15,7 +15,9 @@ body.mode-laudo .grid, body.mode-relat .grid, body.mode-laudo #mbar, body.mode-r
 .ap-del{background:transparent;border:1px solid var(--bad);color:var(--bad);border-radius:8px;padding:4px 10px;cursor:pointer}
 .btn-add{width:100%;padding:12px;border-radius:12px;border:1px dashed var(--blue);background:transparent;color:var(--blue);font-weight:600;cursor:pointer}
 .btn-pdf{width:100%;padding:16px;border-radius:12px;border:0;background:var(--blue);color:#fff;font-weight:700;font-size:1.1rem;cursor:pointer}
-.chk-list label{display:flex;gap:8px;align-items:center;font-weight:400;padding:4px 0}
+.chk-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:2px 16px}
+.chk-list label{display:flex !important;flex-direction:row !important;gap:10px;align-items:center;font-weight:400;padding:6px 0;text-transform:none;letter-spacing:0;font-size:.95rem;color:var(--fg)}
+.chk-list input{width:20px !important;height:20px;min-height:0;flex:0 0 20px;margin:0;padding:0}
 .doc-panel details summary{cursor:pointer;font-weight:600;padding:6px 0}
 </style></head><body><title>GelarBR Orçamento</title>
 <meta name="claude:viewport-fit-sides" content="cover">
@@ -1211,7 +1213,7 @@ function pdfNew(){ const { jsPDF } = window.jspdf; return {doc:new jsPDF({unit:"
 function pdfEnsure(st,h){ if(st.y+h>270){ st.doc.addPage(); st.y=18; } }
 function pdfHeader(st, title){
   const {doc,W,M}=st; const logo = cfg.logo || BUILTIN_LOGO;
-  try{ const p=doc.getImageProperties(logo); const lw=30, lh=lw*p.height/p.width; doc.addImage(logo, p.fileType||"PNG", W-M-lw, 10, lw, lh); }catch(_){}
+  try{ const p=doc.getImageProperties(logo); const lw=30, lh=lw*p.height/p.width; doc.setFillColor(38,50,74); doc.rect(W-M-lw-3, 7, lw+6, lh+6, "F"); doc.addImage(logo, p.fileType||"PNG", W-M-lw, 10, lw, lh); }catch(_){}
   doc.setTextColor(...C_BLUE); doc.setFont("helvetica","bold"); doc.setFontSize(15);
   doc.text("GELAR BR – INSTALAÇÃO E MANUTENÇÃO", M, 17); doc.text("DE AR CONDICIONADO", M, 24);
   doc.setTextColor(...C_TXT); doc.setFontSize(8.5); doc.setFont("helvetica","bold"); doc.text(EMP.razao+"  ·  CNPJ "+EMP.cnpj, M, 30);
