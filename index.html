@@ -204,6 +204,8 @@ details[open] summary{margin-bottom:14px}
   <section>
     <h2>Adicionais e desconto</h2>
     <div class="fields">
+      <label>Mão de obra adicional (motivo)<select id="wXlMot" data-ld><option>Altura / trabalho em altura</option><option>Difícil acesso</option><option>Uso de andaime ou escada grande</option><option>Parede de concreto / furação difícil</option><option>Local apertado (forro, telhado)</option><option>Outro</option></select></label>
+      <label>Mão de obra adicional (R$)<input id="wXlVal" data-ld type="text" inputmode="decimal" placeholder="0"></label>
       <label class="wide">Adicional (descrição)<input id="wAddDesc" data-ld type="text" placeholder="Ex.: troca de capacitor"></label>
       <label>Valor do adicional (R$)<input id="wAddVal" data-ld type="text" inputmode="decimal" placeholder="0"></label>
       <label>Desconto (R$)<input id="wDesc" data-ld type="text" inputmode="decimal" placeholder="0"></label>
@@ -480,6 +482,12 @@ Teste de funcionamento após o serviço</textarea></label>
           <label>Valor da lavagem (R$)
             <input id="washVal" type="number" inputmode="decimal" step="10" min="0" placeholder="0">
           </label>
+          <label>Mão de obra adicional (motivo)
+            <select id="xlMot"><option>Altura / trabalho em altura</option><option>Difícil acesso</option><option>Uso de andaime ou escada grande</option><option>Parede de concreto / furação difícil</option><option>Local apertado (forro, telhado)</option><option>Outro</option></select>
+          </label>
+          <label>Mão de obra adicional (R$)
+            <input id="xlVal" type="text" inputmode="decimal" placeholder="0">
+          </label>
           <label class="wide">Outros adicionais (descrição)
             <input id="addDesc" type="text" placeholder="Ex.: ponto elétrico">
           </label>
@@ -609,7 +617,7 @@ const BUILTIN_LOGO = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAYIAAAFMCAYA
 const KEY = "gelar-orcamento-v3";
 const DRAFT = KEY + "-draft";
 const PT_EXTRA = 250; // custo extra do piso-teto (tirantes + suporte da evaporadora) por aparelho
-const DRAFT_IDS = ["cuPrice","cliName","cliPhone","cliDoc","cliCep","cliNum","cliAddr","cliCity","cliEmail","zone","tipo","pump","wash","washVal","addDesc","addVal","ovTub","ovIso","ovCab","ovDrn","ovSup","ovCon","cap","meters","qty","drain","km","periods","extra","scaf","diff","obs","finalPrice"];
+const DRAFT_IDS = ["cuPrice","cliName","cliPhone","cliDoc","cliCep","cliNum","cliAddr","cliCity","cliEmail","zone","tipo","pump","wash","washVal","addDesc","addVal","xlMot","xlVal","ovTub","ovIso","ovCab","ovDrn","ovSup","ovCon","cap","meters","qty","drain","km","periods","extra","scaf","diff","obs","finalPrice"];
 const numFields = ["inst","help","km","scaf4","scaf7","diff1","diff2","loss","iso","cable","drain","bracket","cons","tax","lmin","minm","sugm","valid"];
 const strFields = ["name","razao","slogan","cnpj","phone","email","site","addr","pay","warranty","nr35"];
 
@@ -751,7 +759,8 @@ function calc(){
   { const wb=$("washVal").closest(".lbl, label"); if(wb) wb.style.display = (washOn && !washAuto) ? "" : "none"; }
   const wash = washOn ? (washAuto ? 250*q : num($("washVal").value)) : 0;
   const adds = num($("addVal").value), addsDesc = $("addDesc").value.trim();
-  const addTot = wash + adds;
+  const xlab = num($("xlVal").value), xlMot = $("xlMot").value;
+  const addTot = wash + adds + xlab;
   const pump = num($("pump").value), pumpLab = pump > 0 ? 200 : 0; // bomba: R$ 950 de produto + R$ 200 de mão de obra
   const sugT = Math.ceil((sug + scaf + diff + pump + pumpLab + addTot)/10)*10, minT = min + scaf + diff + pump + pumpLab + addTot; // sugerido redondo (multiplo de 10)
   fpEl.placeholder = isFinite(sugT) ? sugT.toFixed(2) : "";
@@ -785,7 +794,7 @@ function calc(){
 
   $("cuNote").textContent = `Neste orçamento: ${f2(kgEach*q)} kg de cobre = ${brl(kgEach*cu*q)}. Cada R$ 1,00 a mais no kg aumenta o mínimo em ${brl(kgEach*q/(floorWins?(1-tax):(1-tax-minm)))}.`;
 
-  Q = {tipo:$("tipo").value, wash, adds, addsDesc, addTot, cap, m, q, min:minT, sug:sugT, cu, mat: matItems, lab, matCost, labCost, cost, finalP, matOut, labOut, taxOut, travelOut, scaf, scafName, diff, diffName, diffSel, per, withHelp, km, drainM};
+  Q = {tipo:$("tipo").value, wash, adds, addsDesc, addTot, xlab, xlMot, cap, m, q, min:minT, sug:sugT, cu, mat: matItems, lab, matCost, labCost, cost, finalP, matOut, labOut, taxOut, travelOut, scaf, scafName, diff, diffName, diffSel, per, withHelp, km, drainM};
 }
 
 function client(){
@@ -1011,6 +1020,7 @@ function buildPdf(){
   item("Vácuo, teste de vazamento e partida do aparelho", "incluso");
   if(o.travelOut>0) item("Deslocamento até o local", "ida e volta", o.travelOut);
   if(o.wash>0) item("Lavagem / higienização", "", o.wash);
+  if(o.xlab>0) item("Mão de obra adicional – "+o.xlMot, "", o.xlab);
   if(o.adds>0) item(o.addsDesc || "Serviços adicionais", "", o.adds);
   group("Impostos", o.taxOut);
   doc.setDrawColor(...P.LINE); doc.setLineWidth(0.4); doc.line(L, y, R, y);
@@ -1217,8 +1227,8 @@ function renderRel(){
   }).join("");
 }
 function lavCalc(){
-  const items = LD.lav.reduce((a,x)=>a+lavPrice(x),0), zone=num($("wZone").value), add=num($("wAddVal").value), desc=num($("wDesc").value);
-  const tot = Math.max(0, items + zone + add - desc); $("wTot").textContent = brl(tot); return {items, zone, add, desc, tot};
+  const items = LD.lav.reduce((a,x)=>a+lavPrice(x),0), zone=num($("wZone").value), add=num($("wAddVal").value), desc=num($("wDesc").value), xl=num($("wXlVal").value);
+  const tot = Math.max(0, items + zone + add + xl - desc); $("wTot").textContent = brl(tot); return {items, zone, add, xl, desc, tot};
 }
 function renderLav(){
   $("lavList").innerHTML = LD.lav.map((a,i)=>{
@@ -1369,6 +1379,7 @@ function buildLav(){
   pdfKV(st,"Cliente",$("wNome").value); if($("wTel").value) pdfKV(st,"Telefone",$("wTel").value); pdfKV(st,"Endereço",endTxt); pdfKV(st,"Cidade",$("wCidade").value); st.y+=4;
   const rows = LD.lav.map(a=>["Lavagem / higienização – "+a.tipo+" "+Number(a.btu).toLocaleString("pt-BR")+" BTU's", a.amb||"—", brl(lavPrice(a))]);
   if(r.zone>0) rows.push(["Deslocamento até o local","ida e volta", brl(r.zone)]);
+  if(r.xl>0) rows.push(["Mão de obra adicional – "+$("wXlMot").value,"", brl(r.xl)]);
   if(r.add>0) rows.push([$("wAddDesc").value||"Serviço adicional","", brl(r.add)]);
   if(r.desc>0) rows.push(["Desconto","", "- "+brl(r.desc)]);
   pdfTable(st, [{h:"Descrição",w:104},{h:"Ambiente",w:44,a:"center"},{h:"Valor",w:30,a:"center"}], rows, {fs:9.5, after:4});
