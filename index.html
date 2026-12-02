@@ -186,7 +186,7 @@ details[open] summary{margin-bottom:14px}
 </div>
 
 <div class="inner">
-  <div class="tabs" id="modeTabs"><button type="button" data-mode="full" class="on">Orçamento detalhado</button><button type="button" data-mode="valor">Orçamento por aproximação</button><button type="button" data-mode="lav">Orçamento de lavagem</button><button type="button" data-mode="laudo">Laudo técnico</button><button type="button" data-mode="contr">Contratos</button><button type="button" data-mode="relat">Relatório de manutenção</button></div>
+  <div class="tabs" id="modeTabs"><button type="button" data-mode="full" class="on">Orçamento detalhado</button><button type="button" data-mode="valor">Orçamento por aproximação</button><button type="button" data-mode="lav">Lavagem e higienização</button><button type="button" data-mode="laudo">Laudo técnico</button><button type="button" data-mode="contr">Contratos</button><button type="button" data-mode="relat">Relatório de manutenção</button></div>
   
 <div class="doc-panel contr-only">
   <section>
@@ -266,6 +266,7 @@ details[open] summary{margin-bottom:14px}
 Higienização da serpentina da evaporadora com produto bactericida certificado pela Anvisa
 Limpeza da bandeja e desobstrução do dreno
 Limpeza da carenagem e da turbina
+Higienização da condensadora (unidade externa), quando houver acesso fácil e condição climática favorável (não realizada com chuva)
 Teste de funcionamento após o serviço</textarea></label>
     </div>
   </section>
@@ -1336,6 +1337,7 @@ function ldInit(){
   if(!LD.aps.length) LD.aps=[newAp()]; if(!LD.rel.length) LD.rel=[newRel()]; if(!LD.lav.length) LD.lav=[newLav()];
   if(!$("lData").value) $("lData").value=todayISO();
   if(!$("rRef").value){ const d=new Date(); $("rRef").value = MESES[d.getMonth()].replace(/^./,c=>c.toUpperCase())+"/"+d.getFullYear(); }
+  if(!/condensadora/i.test($("wInc").value)){ const v=$("wInc").value.trim(); $("wInc").value = (v? v+"\n" : "") + "Higienização da condensadora (unidade externa), quando houver acesso fácil e condição climática favorável (não realizada com chuva)"; }
   renderChk(); renderAps(); renderRel(); renderLav();
 }
 // ---- PDF (laudo / relatório) ----
@@ -1430,7 +1432,7 @@ function buildRelat(){
   pdfFooter(st); return st.doc;
 }
 function buildLav(){
-  const st=pdfNew(); pdfHeader(st, "ORÇAMENTO DE LAVAGEM"); const r=lavCalc(); const d=todayISO();
+  const st=pdfNew(); pdfHeader(st, "ORÇAMENTO DE LAVAGEM E HIGIENIZAÇÃO"); const r=lavCalc(); const d=todayISO();
   const cid=($("wCidade").value||"Jacareí").split("/")[0].trim();
   pdfPara(st, cid+", "+extenso(d), {align:"right", gap:4});
   const end=[$("wEnd").value, $("wNum").value].filter(Boolean); const endTxt = end.length>1 ? end[0].replace(/^([^,]+)(,?)/, "$1, "+end[1]+"$2") : (end[0]||"");
@@ -1451,7 +1453,7 @@ function buildLav(){
 }
 function safeName(v){ return String(v||"cliente").replace(/[\\/:*?"<>|]+/g,"").slice(0,60); }
 $("lPdf").addEventListener("click", ()=>{ if(!window.jspdf){ toast("O gerador de PDF não carregou. Recarregue a página.", true); return; } if(!$("lNome").value.trim()){ toast("Preencha o nome do cliente.", true); $("lNome").focus(); return; } buildLaudo().save("Laudo técnico - "+safeName($("lNome").value)+".pdf"); toast("Laudo gerado."); });
-$("wPdf").addEventListener("click", ()=>{ if(!window.jspdf){ toast("O gerador de PDF não carregou. Recarregue a página.", true); return; } if(!$("wNome").value.trim()){ toast("Preencha o nome do cliente.", true); $("wNome").focus(); return; } const falta=LD.lav.some(a=>lavPrice(a)<=0); if(falta){ toast("Digite o valor da lavagem dos aparelhos acima de 18 mil BTU.", true); return; } buildLav().save("Orçamento de lavagem - "+safeName($("wNome").value)+".pdf"); toast("Orçamento de lavagem gerado."); });
+$("wPdf").addEventListener("click", ()=>{ if(!window.jspdf){ toast("O gerador de PDF não carregou. Recarregue a página.", true); return; } if(!$("wNome").value.trim()){ toast("Preencha o nome do cliente.", true); $("wNome").focus(); return; } const falta=LD.lav.some(a=>lavPrice(a)<=0); if(falta){ toast("Digite o valor da lavagem dos aparelhos acima de 18 mil BTU.", true); return; } buildLav().save("Orçamento de lavagem e higienização - "+safeName($("wNome").value)+".pdf"); toast("Orçamento de lavagem gerado."); });
 $("rPdf").addEventListener("click", ()=>{ if(!window.jspdf){ toast("O gerador de PDF não carregou. Recarregue a página.", true); return; } if(!$("rNome").value.trim()){ toast("Preencha o nome do cliente.", true); $("rNome").focus(); return; } buildRelat().save("Relatório de manutenção - "+safeName($("rNome").value)+".pdf"); toast("Relatório gerado."); });
 ldInit();
 
