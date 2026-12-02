@@ -6,7 +6,12 @@ body.mode-valor .valor-only{display:block}
 body.mode-valor .full-only{display:none !important}
 .tabs{flex-wrap:wrap}
 .tabs button{min-width:45%}
-.laudo-only,.relat-only,.lav-only{display:none}
+.laudo-only,.relat-only,.lav-only,.contr-only{display:none}
+body.mode-contr .contr-only{display:block}
+body.mode-contr .grid, body.mode-contr #mbar{display:none !important}
+.ct-item{display:flex;justify-content:space-between;align-items:center;gap:10px;border:1px solid var(--line);border-radius:12px;padding:12px;margin:8px 0;background:var(--surface)}
+.ct-item small{display:block;color:var(--muted)}
+.ct-item button{padding:8px 14px;border-radius:10px;border:0;background:var(--blue);color:#fff;font-weight:600;cursor:pointer}
 body.mode-lav .lav-only{display:block}
 body.mode-lav .grid, body.mode-lav #mbar{display:none !important}
 .lav-total{display:flex;justify-content:space-between;align-items:center;background:var(--navy);color:#fff;border-radius:12px;padding:14px 16px;margin:12px 0;font-weight:700;font-size:1.2rem}
@@ -178,8 +183,51 @@ details[open] summary{margin-bottom:14px}
 </div>
 
 <div class="inner">
-  <div class="tabs" id="modeTabs"><button type="button" data-mode="full" class="on">Orçamento detalhado</button><button type="button" data-mode="valor">Orçamento por aproximação</button><button type="button" data-mode="lav">Orçamento de lavagem</button><button type="button" data-mode="laudo">Laudo técnico</button><button type="button" data-mode="relat">Relatório de manutenção</button></div>
+  <div class="tabs" id="modeTabs"><button type="button" data-mode="full" class="on">Orçamento detalhado</button><button type="button" data-mode="valor">Orçamento por aproximação</button><button type="button" data-mode="lav">Orçamento de lavagem</button><button type="button" data-mode="laudo">Laudo técnico</button><button type="button" data-mode="contr">Contratos</button><button type="button" data-mode="relat">Relatório de manutenção</button></div>
   
+<div class="doc-panel contr-only">
+  <section>
+    <h2>Acesso aos contratos</h2>
+    <div class="fields">
+      <label>PIN da Gelar<input id="ctPin" type="password" inputmode="numeric" maxlength="8" placeholder="••••"></label>
+      <label>&nbsp;<button type="button" class="btn-add" id="ctLoad">Entrar / atualizar</button></label>
+    </div>
+    <p class="note" id="ctMsg">Os contratos ficam salvos no servidor da Gelar e aparecem em qualquer celular com o PIN.</p>
+  </section>
+  <section>
+    <h2>Contratos de manutenção</h2>
+    <div id="ctList"></div>
+    <button type="button" class="btn-add" id="ctNew">+ Novo contrato</button>
+  </section>
+  <section id="ctForm" style="display:none">
+    <h2 id="ctTitle">Contrato</h2>
+    <div class="fields">
+      <label class="wide">Cliente / razão social<input id="cNome" type="text" placeholder="Ex.: VetNort"></label>
+      <label>CPF / CNPJ<input id="cDoc" type="text" inputmode="numeric"></label>
+      <label>CEP<input id="cCep" type="text" data-cep="c" inputmode="numeric" maxlength="9" placeholder="00000-000"></label>
+      <label>Número<input id="cNum" type="text" inputmode="numeric"></label>
+      <label class="wide">Endereço<input id="cEnd" type="text" placeholder="Rua"></label>
+      <label>Complemento<input id="cComp" type="text" ></label>
+      <label>Bairro<input id="cBairro" type="text" ></label>
+      <label>Cidade<input id="cCidade" type="text" ></label>
+      <label>Responsável / contato<input id="cCont" type="text" ></label>
+      <label>Telefone<input id="cTel" type="text" inputmode="tel"></label>
+      <label>Valor mensal (R$)<input id="cValor" type="text" inputmode="decimal"></label>
+      <label>Dia da visita<input id="cDia" type="text" placeholder="Ex.: todo dia 10"></label>
+      <label>Periodicidade<select id="cPer"><option value="30">Mensal</option><option value="60">Bimestral</option><option value="90">Trimestral</option><option value="180">Semestral</option></select></label>
+      <label class="wide">Observações<textarea id="cObs" rows="2"></textarea></label>
+    </div>
+    <h2 style="margin-top:14px">Aparelhos do contrato</h2>
+    <div id="ctAps"></div>
+    <button type="button" class="btn-add" id="ctApAdd">+ Adicionar aparelho</button>
+    <div style="display:grid;gap:10px;margin-top:14px">
+      <button type="button" class="btn-pdf" id="ctSave">Salvar contrato</button>
+      <button type="button" class="btn-pdf" id="ctRel" style="background:var(--navy)">Fazer relatório do mês</button>
+      <button type="button" class="btn-pdf" id="ctLaudo" style="background:var(--navy)">Fazer laudo técnico</button>
+      <button type="button" class="ap-del" id="ctDel">Excluir contrato</button>
+    </div>
+  </section>
+</div>
 <div class="doc-panel lav-only">
   <section>
     <h2>Cliente</h2>
@@ -1267,6 +1315,7 @@ document.addEventListener("input", async e=>{
   if(dg.length!==8 || t.dataset.last===dg) return; t.dataset.last=dg;
   try{ const j=await (await fetch("https://viacep.com.br/ws/"+dg+"/json/")).json(); if(j.erro) return;
     if(t.dataset.cep==="l"){ $("lEnd").value=j.logradouro||""; $("lBairro").value=j.bairro||""; $("lCidade").value=j.localidade+" – "+j.uf; $("lNum").focus(); }
+    else if(t.dataset.cep==="c"){ $("cEnd").value=j.logradouro||""; $("cBairro").value=j.bairro||""; $("cCidade").value=j.localidade+" – "+j.uf; $("cNum").focus(); }
     else if(t.dataset.cep==="w"){ $("wEnd").value=[j.logradouro, j.bairro].filter(Boolean).join(", "); $("wCidade").value=j.localidade+"/"+j.uf; const c=j.localidade.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase(); $("wZone").value = (c==="jacarei"||c==="sao jose dos campos") ? "50" : (c==="cacapava"||c==="taubate") ? "100" : (j.uf==="SP" && /sao paulo|guarulhos|osasco|santo andre|sao bernardo|sao caetano|diadema|maua|barueri|carapicuiba|cotia|itapevi|taboao|embu|mogi das cruzes|suzano|poa|ferraz|itaquaquecetuba|aruja|santa isabel|guararema|caieiras|cajamar|franco da rocha|francisco morato|mairipora|santana de parnaiba|jandira|itapecerica|ribeirao pires/.test(c)) ? "300" : $("wZone").value; lavCalc(); $("wNum").focus(); }
     else { $("rEnd").value=(j.logradouro||"")+", "+($("rNum").value||"")+" - "+(j.bairro||"")+", "+j.localidade+" - "+j.uf+", "+t.value; $("rNum").focus(); }
     ldSave(); }catch(_){}
@@ -1396,12 +1445,79 @@ $("lPdf").addEventListener("click", ()=>{ if(!window.jspdf){ toast("O gerador de
 $("wPdf").addEventListener("click", ()=>{ if(!window.jspdf){ toast("O gerador de PDF não carregou. Recarregue a página.", true); return; } if(!$("wNome").value.trim()){ toast("Preencha o nome do cliente.", true); $("wNome").focus(); return; } const falta=LD.lav.some(a=>+a.btu>18000 && !num(a.val)); if(falta){ toast("Digite o valor da lavagem dos aparelhos acima de 18 mil BTU.", true); return; } buildLav().save("Orçamento de lavagem - "+safeName($("wNome").value)+".pdf"); toast("Orçamento de lavagem gerado."); });
 $("rPdf").addEventListener("click", ()=>{ if(!window.jspdf){ toast("O gerador de PDF não carregou. Recarregue a página.", true); return; } if(!$("rNome").value.trim()){ toast("Preencha o nome do cliente.", true); $("rNome").focus(); return; } buildRelat().save("Relatório de manutenção - "+safeName($("rNome").value)+".pdf"); toast("Relatório gerado."); });
 ldInit();
+
+// ===== Contratos (salvos no servidor) =====
+let CT = {list:[], cur:null};
+const newCtAp = () => ({amb:"", desc:"Split Hi-wall", marca:"", modelo:"", btu:"9000", gas:"R410A", fix:"", rot:""});
+function ctMsg(t, bad){ $("ctMsg").textContent=t; $("ctMsg").style.color = bad ? "var(--bad)" : ""; }
+async function ctApi(body){
+  const pin=$("ctPin").value.trim(); if(!pin) throw new Error("Digite o PIN.");
+  let j; try{ const r=await fetch("api-contratos.php",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(Object.assign({pin},body))}); j=await r.json(); }catch(_){ throw new Error("Sem conexão com o servidor."); }
+  if(!j.ok) throw new Error(j.erro||"Erro ao salvar.");
+  try{ localStorage.setItem("gelar-pin", pin); }catch(_){}
+  CT.list=j.contratos||[]; renderCtList(); return j;
+}
+function renderCtList(){
+  const L=[...CT.list].sort((a,b)=>String(a.nome).localeCompare(String(b.nome)));
+  $("ctList").innerHTML = L.length ? L.map(c=>'<div class="ct-item"><div><b>'+escH(c.nome)+'</b><small>'+escH([c.cidade, (c.aps||[]).length+" aparelho(s)", c.valor? "R$ "+c.valor+"/mês":"", c.dia].filter(Boolean).join(" · "))+'</small></div><button type="button" data-ctopen="'+escH(c.id)+'">Abrir</button></div>').join("") : '<p class="note">Nenhum contrato ainda.</p>';
+}
+const CTF = ["nome","doc","cep","num","end","comp","bairro","cidade","cont","tel","valor","dia","per","obs"];
+const ctId = k => "c"+k.charAt(0).toUpperCase()+k.slice(1);
+function ctOpen(c){
+  CT.cur = c ? JSON.parse(JSON.stringify(c)) : {id:"", aps:[newCtAp()], per:"30"};
+  CTF.forEach(k=>{ const el=$(ctId(k)); if(el) el.value = CT.cur[k]!=null ? CT.cur[k] : (k==="per"?"30":""); });
+  $("ctTitle").textContent = c ? "Contrato – "+c.nome : "Novo contrato";
+  $("ctDel").style.display = c ? "" : "none";
+  $("ctForm").style.display=""; renderCtAps(); $("ctForm").scrollIntoView({behavior:"smooth", block:"start"});
+}
+function ctRead(){ CTF.forEach(k=>{ const el=$(ctId(k)); if(el) CT.cur[k]=el.value.trim(); }); return CT.cur; }
+function renderCtAps(){
+  $("ctAps").innerHTML = CT.cur.aps.map((a,i)=>{
+    const A = k => 'data-ct="'+i+'" data-k="'+k+'"';
+    return '<div class="ap-card"><div class="ap-head"><b>Aparelho '+(i+1)+'</b>'+(CT.cur.aps.length>1?'<button type="button" class="ap-del" data-delct="'+i+'">Remover</button>':'')+'</div><div class="fields">'+
+      '<label>Sala / ambiente<input type="text" '+A("amb")+' value="'+escH(a.amb)+'" placeholder="Ex.: Recepção"></label>'+
+      '<label>Descrição'+selH(A("desc"), APDESC, a.desc)+'</label>'+
+      '<label>Marca<input type="text" '+A("marca")+' value="'+escH(a.marca)+'"></label>'+
+      '<label>Modelo<input type="text" '+A("modelo")+' value="'+escH(a.modelo)+'"></label>'+
+      '<label>BTU'+selH(A("btu"), BTUS, a.btu)+'</label>'+
+      '<label>Gás'+selH(A("gas"), GASES, a.gas)+'</label>'+
+      '<label>Pessoas fixas<input type="text" inputmode="numeric" '+A("fix")+' value="'+escH(a.fix)+'"></label>'+
+      '<label>Pessoas rotativas<input type="text" inputmode="numeric" '+A("rot")+' value="'+escH(a.rot)+'"></label>'+
+      '</div></div>';
+  }).join("");
+}
+function ctHandler(e){ const d=e.target.dataset||{}; if(d.ct!==undefined && CT.cur){ CT.cur.aps[+d.ct][d.k]=e.target.value; } }
+document.addEventListener("input", ctHandler); document.addEventListener("change", ctHandler);
+document.addEventListener("click", e=>{ const d=e.target.dataset||{};
+  if(d.ctopen){ ctOpen(CT.list.find(c=>c.id===d.ctopen)); }
+  if(d.delct!==undefined && CT.cur){ CT.cur.aps.splice(+d.delct,1); renderCtAps(); }
+});
+$("ctLoad").addEventListener("click", async ()=>{ try{ ctMsg("Carregando..."); await ctApi({acao:"listar"}); ctMsg("Contratos carregados."); }catch(err){ ctMsg(err.message, true); } });
+$("ctNew").addEventListener("click", ()=>ctOpen(null));
+$("ctApAdd").addEventListener("click", ()=>{ CT.cur.aps.push(newCtAp()); renderCtAps(); });
+$("ctSave").addEventListener("click", async ()=>{ const c=ctRead(); if(!c.nome){ toast("Preencha o nome do cliente.", true); $("cNome").focus(); return; }
+  try{ const j=await ctApi({acao:"salvar", contrato:c}); const sv=j.contratos.find(x=>x.nome===c.nome && (!c.id || x.id===c.id)) || j.contratos[j.contratos.length-1]; CT.cur.id=sv.id; $("ctDel").style.display=""; $("ctTitle").textContent="Contrato – "+c.nome; toast("Contrato salvo."); }catch(err){ toast(err.message, true); } });
+$("ctDel").addEventListener("click", async ()=>{ if(!CT.cur || !CT.cur.id) return; if(!confirm("Excluir o contrato de "+CT.cur.nome+"? Isso não pode ser desfeito.")) return;
+  try{ await ctApi({acao:"excluir", id:CT.cur.id}); $("ctForm").style.display="none"; CT.cur=null; toast("Contrato excluído."); }catch(err){ toast(err.message, true); } });
+$("ctRel").addEventListener("click", ()=>{ const c=ctRead(); if(!c.nome){ toast("Preencha o nome do cliente.", true); return; }
+  $("rNome").value=c.nome; $("rNum").value=c.num||"";
+  $("rEnd").value=[[c.end,c.num].filter(Boolean).join(", "), c.bairro, c.cidade].filter(Boolean).join(" - ")+(c.cep?", "+c.cep:"");
+  const d=new Date(); $("rRef").value = MESES[d.getMonth()].replace(/^./,x=>x.toUpperCase())+"/"+d.getFullYear();
+  LD.rel = c.aps.map(a=>({sala:a.amb, marca:a.marca, btu:a.btu, gas:a.gas, data:todayISO(), sit:"Manutenção OK", obs:""}));
+  renderRel(); ldSave(); setMode("relat"); window.scrollTo(0,0); toast("Relatório preenchido. Ajuste a situação de cada aparelho."); });
+$("ctLaudo").addEventListener("click", ()=>{ const c=ctRead(); if(!c.nome){ toast("Preencha o nome do cliente.", true); return; }
+  [["lNome",c.nome],["lDoc",c.doc],["lCep",c.cep],["lEnd",c.end],["lNum",c.num],["lComp",c.comp],["lBairro",c.bairro],["lCidade",c.cidade],["lAcomp",c.cont]].forEach(([id,v])=>{ $(id).value=v||""; });
+  $("lPer").value = ["30","60","90","180","365"].includes(String(c.per)) ? String(c.per) : "90"; $("lData").value=todayISO();
+  LD.aps = c.aps.map(a=>({desc:a.desc||"Split Hi-wall", fab:a.marca, modelo:a.modelo, btu:a.btu, amb:a.amb, fix:a.fix, rot:a.rot, r:{gas:a.gas}}));
+  renderAps(); ldSave(); setMode("laudo"); window.scrollTo(0,0); toast("Laudo preenchido com os dados do contrato."); });
+(function(){ let pin=""; try{ pin=localStorage.getItem("gelar-pin")||""; }catch(_){} if(pin){ $("ctPin").value=pin; ctApi({acao:"listar"}).then(()=>ctMsg("Contratos carregados.")).catch(()=>{}); } })();
 // Abas: completo x por valor
 function setMode(m){
   document.body.classList.toggle("mode-valor", m==="valor");
   document.body.classList.toggle("mode-laudo", m==="laudo");
   document.body.classList.toggle("mode-relat", m==="relat");
   document.body.classList.toggle("mode-lav", m==="lav");
+  document.body.classList.toggle("mode-contr", m==="contr");
   document.querySelectorAll("#modeTabs button").forEach(b=>b.classList.toggle("on", b.dataset.mode===m));
   try{ localStorage.setItem("gelar-mode", m); }catch(_){}
   if(m==="valor") $("valorTotal").value = $("finalPrice").value;
