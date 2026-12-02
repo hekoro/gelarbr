@@ -301,6 +301,32 @@ details[open] summary{margin-bottom:14px}
         </details>
       </section>
       <section>
+        <details id="ovBox">
+          <summary><h2 style="display:inline">Ajustar materiais (opcional)</h2></summary>
+          <p class="note">Deixe em branco para usar o padrão. Digite a quantidade total para mudar, ou 0 para tirar o item (ex.: cliente já tem a infra).</p>
+          <div class="fields">
+          <label>Tubulação de cobre (m)
+            <input id="ovTub" type="text" inputmode="decimal" placeholder="auto">
+          </label>
+          <label>Isolamento térmico (m)
+            <input id="ovIso" type="text" inputmode="decimal" placeholder="auto">
+          </label>
+          <label>Cabo PP (m)
+            <input id="ovCab" type="text" inputmode="decimal" placeholder="auto">
+          </label>
+          <label>Mangueira de dreno (m)
+            <input id="ovDrn" type="text" inputmode="decimal" placeholder="auto">
+          </label>
+          <label>Suporte da condensadora (un.)
+            <input id="ovSup" type="text" inputmode="decimal" placeholder="auto">
+          </label>
+          <label>Materiais de consumo (kit)
+            <input id="ovCon" type="text" inputmode="decimal" placeholder="auto">
+          </label>
+          </div>
+        </details>
+      </section>
+      <section>
         <h2>Serviços adicionais</h2>
         <div class="fields">
           <label>Inclui lavagem?
@@ -438,7 +464,7 @@ const BUILTIN_LOGO = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAYIAAAFMCAYA
 const KEY = "gelar-orcamento-v3";
 const DRAFT = KEY + "-draft";
 const PT_EXTRA = 250; // custo extra do piso-teto (tirantes + suporte da evaporadora) por aparelho
-const DRAFT_IDS = ["cuPrice","cliName","cliPhone","cliDoc","cliCep","cliNum","cliAddr","cliCity","cliEmail","zone","tipo","pump","wash","washVal","addDesc","addVal","cap","meters","qty","drain","km","periods","extra","scaf","diff","obs","finalPrice"];
+const DRAFT_IDS = ["cuPrice","cliName","cliPhone","cliDoc","cliCep","cliNum","cliAddr","cliCity","cliEmail","zone","tipo","pump","wash","washVal","addDesc","addVal","ovTub","ovIso","ovCab","ovDrn","ovSup","ovCon","cap","meters","qty","drain","km","periods","extra","scaf","diff","obs","finalPrice"];
 const numFields = ["inst","help","km","scaf4","scaf7","diff1","diff2","loss","iso","cable","drain","bracket","cons","tax","lmin","minm","sugm","valid"];
 const strFields = ["name","razao","slogan","cnpj","phone","email","site","addr","pay","warranty","nr35"];
 
@@ -517,12 +543,16 @@ function calc(){
 
   const kgEach = m * cap.kg * (1 + num(cfg.loss)/100);
   const mat = [], lab = [];
-  mat.push({t:"Tubulação de cobre "+cap.pipes, c:`${f2(m*q)} m`, d:`${f2(kgEach*q)} kg × ${brl(cu)}/kg (+${cfg.loss}% perda)`, v:kgEach*cu*q, cls:"cu-line"});
-  mat.push({t:"Isolamento térmico", c:`${f2(m*q)} m`, d:`${f2(m*q)} m × ${brl(num(cfg.iso))}`, v:m*num(cfg.iso)*q});
-  if($("cable").checked) mat.push({t:"Cabo PP de interligação", c:`${f2((m+1)*q)} m`, d:`${f2((m+1)*q)} m × ${brl(num(cfg.cable))}`, v:(m+1)*num(cfg.cable)*q});
-  if(drainM>0) mat.push({t:"Mangueira de dreno", c:`${f2(drainM*q)} m`, d:`${f2(drainM*q)} m × ${brl(num(cfg.drain))}`, v:drainM*num(cfg.drain)*q});
-  if($("bracket").checked) mat.push({t:"Suporte da condensadora", c:`${q} un.`, d:`${q} × ${brl(num(cfg.bracket))}`, v:num(cfg.bracket)*q});
-  mat.push({t:"Materiais de consumo (fita, solda, nitrogênio, fixação)", c:`${q} kit${q>1?"s":""}`, d:`${q} × ${brl(num(cfg.cons))}`, v:num(cfg.cons)*q});
+  const ov = (id, auto) => { const v = String($(id).value||"").trim(); return v==="" ? auto : Math.max(0, num(v)); }; // ajuste manual: vazio = automático, 0 = remove
+  const tubM = ov("ovTub", m*q), isoM = ov("ovIso", m*q), cabM = ov("ovCab", (m+1)*q), drnM = ov("ovDrn", drainM*q), supU = ov("ovSup", q), conU = ov("ovCon", q);
+  const tubKg = tubM * cap.kg * (1 + num(cfg.loss)/100);
+  [["ovTub",m*q],["ovIso",m*q],["ovCab",(m+1)*q],["ovDrn",drainM*q],["ovSup",q],["ovCon",q]].forEach(([id,v])=>{ $(id).placeholder = "padrão: "+f2(v); });
+  if(tubM>0) mat.push({t:"Tubulação de cobre "+cap.pipes, c:`${f2(tubM)} m`, d:`${f2(tubKg)} kg × ${brl(cu)}/kg (+${cfg.loss}% perda)`, v:tubKg*cu, cls:"cu-line"});
+  if(isoM>0) mat.push({t:"Isolamento térmico", c:`${f2(isoM)} m`, d:`${f2(isoM)} m × ${brl(num(cfg.iso))}`, v:isoM*num(cfg.iso)});
+  if(cabM>0) mat.push({t:"Cabo PP de interligação", c:`${f2(cabM)} m`, d:`${f2(cabM)} m × ${brl(num(cfg.cable))}`, v:cabM*num(cfg.cable)});
+  if(drnM>0) mat.push({t:"Mangueira de dreno", c:`${f2(drnM)} m`, d:`${f2(drnM)} m × ${brl(num(cfg.drain))}`, v:drnM*num(cfg.drain)});
+  if(supU>0) mat.push({t:"Suporte da condensadora", c:`${f2(supU)} un.`, d:`${f2(supU)} × ${brl(num(cfg.bracket))}`, v:num(cfg.bracket)*supU});
+  if(conU>0) mat.push({t:"Materiais de consumo (fita, solda, nitrogênio, fixação)", c:`${f2(conU)} kit${conU>1?"s":""}`, d:`${f2(conU)} × ${brl(num(cfg.cons))}`, v:num(cfg.cons)*conU});
   if($("tipo").value==="pt") mat.push({t:"Tirantes e suporte da evaporadora", c:`${q} un.`, d:`${q} × ${brl(PT_EXTRA)}`, v:PT_EXTRA*q});
   if(extra>0) mat.push({t:"Material extra", c:"", d:"", v:extra});
 
