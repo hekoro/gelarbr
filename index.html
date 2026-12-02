@@ -1436,6 +1436,7 @@ function buildLaudo(){
   [["Técnico responsável",$("lResp").value],["Técnico executante",$("lExec").value],["Responsável acompanhante",$("lAcomp").value]].forEach(([t,n],i)=>{ const x=M+i*cw; doc.setDrawColor(120); doc.line(x+4, st.y+8, x+cw-4, st.y+8); doc.setFontSize(9.5); doc.setFont("helvetica","bold"); doc.text(n||" ", x+cw/2, st.y+13, {align:"center"}); doc.setFont("helvetica","normal"); doc.setTextColor(...C_MUT); doc.text(t, x+cw/2, st.y+17.5, {align:"center"}); doc.setTextColor(...C_TXT); });
   st.y+=22; pdfFooter(st); return st.doc;
 }
+const SITTXT = {"Manutenção OK":"Funcionando normalmente. Manutenção preventiva realizada.", "Higienização realizada":"Funcionando normalmente. Higienização realizada.", "Precisa de limpeza":"Necessita de limpeza/higienização.", "Equipamento sem gás":"Equipamento sem gás. Necessário localizar vazamento e recarregar.", "Vazamento de gás":"Vazamento de gás identificado. Necessário reparo.", "Dreno entupido":"Dreno entupido. Necessário desobstruir.", "Ruído anormal":"Ruído anormal. Recomenda-se verificação.", "Não liga":"Equipamento não liga. Necessário diagnóstico.", "Não gela":"Equipamento não está gelando. Necessário diagnóstico."};
 function buildRelat(){
   const st=pdfNew(); pdfHeader(st, "RELATÓRIO DE MANUTENÇÃO", "Referente a "+($("rRef").value||""));
   pdfPara(st, "Condições dos aparelhos de ar-condicionado – Referente a "+($("rRef").value||""), {bold:true, fs:12, color:C_BLUE, gap:2});
@@ -1446,7 +1447,7 @@ function buildRelat(){
   groups.forEach(g=>{
     pdfEnsure(st, 42);
     pdfKV(st, "Cliente", g.k || $("rNome").value); pdfKV(st, "Endereço", g.k ? (LD.relEnd[g.k]||"") : $("rEnd").value); st.y+=2;
-    pdfTable(st, cols, g.items.map(a=>[a.sala||"—", a.marca||"—", a.btu, a.psi||"—", a.gas, fmtD(a.data), String(a.obs||"").trim() || (a.sit==="Manutenção OK" ? "Ok" : a.sit)]), {fs:9, red:(ri,ci)=>ci===6 && !isOk(g.items[ri]), after:7});
+    pdfTable(st, cols, g.items.map(a=>[a.sala||"—", a.marca||"—", a.btu, a.psi||"—", a.gas, fmtD(a.data), String(a.obs||"").trim() || (SITTXT[a.sit] || a.sit)]), {fs:9, red:(ri,ci)=>ci===6 && !isOk(g.items[ri]), after:7});
   });
   pdfSection(st, "Observações importantes");
   pdfPara(st, "•  Recomenda-se a realização das manutenções indicadas na coluna de atualizações das tabelas acima.", {indent:2, gap:1.5});
