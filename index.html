@@ -190,12 +190,12 @@ details[open] summary{margin-bottom:14px}
   
 <div class="doc-panel contr-only">
   <section>
-    <h2>Acesso aos contratos</h2>
+    <h2>Contratos salvos</h2>
     <div class="fields">
-      <label>PIN da Gelar<input id="ctPin" type="password" inputmode="numeric" maxlength="8" placeholder="••••"></label>
-      <label>&nbsp;<button type="button" class="btn-add" id="ctLoad">Entrar / atualizar</button></label>
+      <input id="ctPin" type="hidden" value="">
+      <label>&nbsp;<button type="button" class="btn-add" id="ctLoad">Atualizar lista</button></label>
     </div>
-    <p class="note" id="ctMsg">Os contratos ficam salvos no servidor da Gelar e aparecem em qualquer celular com o PIN.</p>
+    <p class="note" id="ctMsg">Os contratos ficam salvos no servidor da Gelar e aparecem em qualquer celular.</p>
   </section>
   <section>
     <h2>Contratos de manutenção</h2>
@@ -1460,10 +1460,9 @@ let CT = {list:[], cur:null};
 const newCtAp = () => ({amb:"", desc:"Split Hi-wall", marca:"", modelo:"", btu:"9000", gas:"R410A", fix:"", rot:""});
 function ctMsg(t, bad){ $("ctMsg").textContent=t; $("ctMsg").style.color = bad ? "var(--bad)" : ""; }
 async function ctApi(body){
-  const pin=$("ctPin").value.trim(); if(!pin) throw new Error("Digite o PIN.");
+  const pin="";
   let j; try{ const r=await fetch("api-contratos.php",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(Object.assign({pin},body))}); j=await r.json(); }catch(_){ throw new Error("Sem conexão com o servidor."); }
   if(!j.ok) throw new Error(j.erro||"Erro ao salvar.");
-  try{ localStorage.setItem("gelar-pin", pin); }catch(_){}
   CT.list=j.contratos||[]; renderCtList(); return j;
 }
 function renderCtList(){
@@ -1519,7 +1518,7 @@ $("ctLaudo").addEventListener("click", ()=>{ const c=ctRead(); if(!c.nome){ toas
   $("lPer").value = ["30","60","90","180","365"].includes(String(c.per)) ? String(c.per) : "90"; $("lData").value=todayISO();
   LD.aps = c.aps.map(a=>({desc:a.desc||"Split Hi-wall", fab:a.marca, modelo:a.modelo, btu:a.btu, amb:a.amb, fix:a.fix, rot:a.rot, r:{gas:a.gas}}));
   renderAps(); ldSave(); setMode("laudo"); window.scrollTo(0,0); toast("Laudo preenchido com os dados do contrato."); });
-(function(){ let pin=""; try{ pin=localStorage.getItem("gelar-pin")||""; }catch(_){} if(pin){ $("ctPin").value=pin; ctApi({acao:"listar"}).then(()=>ctMsg("Contratos carregados.")).catch(()=>{}); } })();
+ctApi({acao:"listar"}).catch(()=>{});
 // Abas: completo x por valor
 function setMode(m){
   document.body.classList.toggle("mode-valor", m==="valor");
@@ -1527,6 +1526,7 @@ function setMode(m){
   document.body.classList.toggle("mode-relat", m==="relat");
   document.body.classList.toggle("mode-lav", m==="lav");
   document.body.classList.toggle("mode-contr", m==="contr");
+  if(m==="contr" && typeof ctApi==="function") ctApi({acao:"listar"}).catch(e=>ctMsg(e.message,true));
   document.querySelectorAll("#modeTabs button").forEach(b=>b.classList.toggle("on", b.dataset.mode===m));
   try{ localStorage.setItem("gelar-mode", m); }catch(_){}
   if(m==="valor") $("valorTotal").value = $("finalPrice").value;
