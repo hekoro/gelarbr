@@ -6,7 +6,10 @@ body.mode-valor .valor-only{display:block}
 body.mode-valor .full-only{display:none !important}
 .tabs{flex-wrap:wrap}
 .tabs button{min-width:45%}
-.laudo-only,.relat-only{display:none}
+.laudo-only,.relat-only,.lav-only{display:none}
+body.mode-lav .lav-only{display:block}
+body.mode-lav .grid, body.mode-lav #mbar{display:none !important}
+.lav-total{display:flex;justify-content:space-between;align-items:center;background:var(--navy);color:#fff;border-radius:12px;padding:14px 16px;margin:12px 0;font-weight:700;font-size:1.2rem}
 body.mode-laudo .laudo-only, body.mode-relat .relat-only{display:block}
 body.mode-laudo .grid, body.mode-relat .grid, body.mode-laudo #mbar, body.mode-relat #mbar{display:none !important}
 .doc-panel section{margin-bottom:16px}
@@ -175,8 +178,46 @@ details[open] summary{margin-bottom:14px}
 </div>
 
 <div class="inner">
-  <div class="tabs" id="modeTabs"><button type="button" data-mode="full" class="on">Orçamento detalhado</button><button type="button" data-mode="valor">Orçamento por aproximação</button><button type="button" data-mode="laudo">Laudo técnico</button><button type="button" data-mode="relat">Relatório de manutenção</button></div>
+  <div class="tabs" id="modeTabs"><button type="button" data-mode="full" class="on">Orçamento detalhado</button><button type="button" data-mode="valor">Orçamento por aproximação</button><button type="button" data-mode="lav">Orçamento de lavagem</button><button type="button" data-mode="laudo">Laudo técnico</button><button type="button" data-mode="relat">Relatório de manutenção</button></div>
   
+<div class="doc-panel lav-only">
+  <section>
+    <h2>Cliente</h2>
+    <div class="fields">
+      <label class="wide">Nome<input id="wNome" data-ld type="text" placeholder="Nome do cliente"></label>
+      <label>Telefone / WhatsApp<input id="wTel" data-ld type="text" inputmode="tel" placeholder="(12) 90000-0000"></label>
+      <label>CEP<input id="wCep" data-ld data-cep="w" type="text" inputmode="numeric" maxlength="9" placeholder="00000-000"></label>
+      <label>Número<input id="wNum" data-ld type="text" inputmode="numeric" placeholder="123"></label>
+      <label class="wide">Endereço<input id="wEnd" data-ld type="text" placeholder="Rua, bairro"></label>
+      <label>Cidade<input id="wCidade" data-ld type="text" placeholder="Jacareí/SP"></label>
+      <label>Deslocamento<select id="wZone" data-ld>
+        <option value="50">Jacareí / S. J. dos Campos – R$ 50</option><option value="100">Caçapava / Taubaté – R$ 100</option><option value="300">Grande São Paulo – R$ 300</option><option value="0">Sem deslocamento</option>
+      </select></label>
+    </div>
+  </section>
+  <section>
+    <h2>Aparelhos para lavar</h2>
+    <p class="note">Até 18 mil BTU a lavagem é R$ 250 por aparelho. Acima disso, digite o valor.</p>
+    <div id="lavList"></div>
+    <button type="button" class="btn-add" id="lavAdd">+ Adicionar aparelho</button>
+  </section>
+  <section>
+    <h2>Adicionais e desconto</h2>
+    <div class="fields">
+      <label class="wide">Adicional (descrição)<input id="wAddDesc" data-ld type="text" placeholder="Ex.: troca de capacitor"></label>
+      <label>Valor do adicional (R$)<input id="wAddVal" data-ld type="text" inputmode="decimal" placeholder="0"></label>
+      <label>Desconto (R$)<input id="wDesc" data-ld type="text" inputmode="decimal" placeholder="0"></label>
+      <label>Validade do orçamento<select id="wVal" data-ld><option value="7">7 dias</option><option value="15">15 dias</option><option value="30">30 dias</option></select></label>
+      <label class="wide">O que está incluso (um por linha)<textarea id="wInc" data-ld rows="5">Limpeza dos filtros de ar
+Higienização da serpentina da evaporadora com produto bactericida certificado pela Anvisa
+Limpeza da bandeja e desobstrução do dreno
+Limpeza da carenagem e da turbina
+Teste de funcionamento após o serviço</textarea></label>
+    </div>
+  </section>
+  <div class="lav-total"><span>Valor total</span><span id="wTot">R$ 0,00</span></div>
+  <button type="button" class="btn-pdf" id="wPdf">Gerar PDF do orçamento de lavagem</button>
+</div>
 <div class="doc-panel laudo-only">
   <section>
     <h2>Cliente</h2>
@@ -1138,9 +1179,11 @@ const MESES = ["janeiro","fevereiro","março","abril","maio","junho","julho","ag
 const extenso = iso => { const [y,m,d]=iso.split("-"); return (+d)+" de "+MESES[+m-1]+" de "+y; };
 const escH = v => String(v==null?"":v).replace(/[&<>"]/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const newAp = () => ({desc:"Split Hi-wall", fab:"", modelo:"", btu:"9000", amb:"", fix:"", rot:"", r:{gas:"R410A"}});
+const newLav = () => ({btu:"9000", tipo:"Hi-wall", amb:"", val:""});
+const lavPrice = a => (+a.btu<=18000) ? 250 : num(a.val);
 const newRel = () => ({sala:"", marca:"", btu:"9000", gas:"R410A", data:todayISO(), sit:"Manutenção OK", obs:""});
-let LD = {aps:[], rel:[], chk:CHECK.map(c=>!!c[1])};
-function ldSave(){ try{ const f={}; document.querySelectorAll("[data-ld]").forEach(el=>{ f[el.id]=el.value; }); localStorage.setItem(LKEY, JSON.stringify({aps:LD.aps, rel:LD.rel, chk:LD.chk, f})); }catch(_){} }
+let LD = {aps:[], rel:[], lav:[], chk:CHECK.map(c=>!!c[1])};
+function ldSave(){ try{ const f={}; document.querySelectorAll("[data-ld]").forEach(el=>{ f[el.id]=el.value; }); localStorage.setItem(LKEY, JSON.stringify({aps:LD.aps, rel:LD.rel, lav:LD.lav, chk:LD.chk, f})); }catch(_){} }
 const selH = (attrs, opts, val) => '<select '+attrs+'>'+opts.map(o=>'<option'+(o===val?' selected':'')+'>'+escH(o)+'</option>').join("")+'</select>';
 function renderChk(){ $("chkList").innerHTML = CHECK.map((c,i)=>'<label><input type="checkbox" data-chk="'+i+'"'+(LD.chk[i]?' checked':'')+'> '+escH(c[0])+'</label>').join(""); }
 function renderAps(){
@@ -1173,20 +1216,39 @@ function renderRel(){
       '</div></div>';
   }).join("");
 }
+function lavCalc(){
+  const items = LD.lav.reduce((a,x)=>a+lavPrice(x),0), zone=num($("wZone").value), add=num($("wAddVal").value), desc=num($("wDesc").value);
+  const tot = Math.max(0, items + zone + add - desc); $("wTot").textContent = brl(tot); return {items, zone, add, desc, tot};
+}
+function renderLav(){
+  $("lavList").innerHTML = LD.lav.map((a,i)=>{
+    const A = k => 'data-lv="'+i+'" data-k="'+k+'"'; const auto = +a.btu<=18000;
+    return '<div class="ap-card"><div class="ap-head"><b>Aparelho '+(i+1)+'</b>'+(LD.lav.length>1?'<button type="button" class="ap-del" data-dellv="'+i+'">Remover</button>':'')+'</div><div class="fields">'+
+      '<label>Capacidade (BTU)'+selH(A("btu"), BTUS, a.btu)+'</label>'+
+      '<label>Tipo'+selH(A("tipo"), ["Hi-wall","Piso-teto","Cassete","Janela"], a.tipo)+'</label>'+
+      '<label>Ambiente<input type="text" '+A("amb")+' value="'+escH(a.amb)+'" placeholder="Ex.: Quarto"></label>'+
+      (auto ? '<label>Valor<input type="text" value="R$ 250,00" disabled></label>' : '<label>Valor da lavagem (R$)<input type="text" inputmode="decimal" '+A("val")+' value="'+escH(a.val)+'" placeholder="Digite o valor"></label>')+
+      '</div></div>';
+  }).join("");
+  lavCalc();
+}
 function ldHandler(e){
   const t=e.target, d=t.dataset; if(!d) return;
   if(d.ap!==undefined){ const a=LD.aps[+d.ap]; if(d.r) a.r[d.r]=t.value; else a[d.k]=t.value; ldSave(); }
   else if(d.rl!==undefined){ LD.rel[+d.rl][d.k]=t.value; ldSave(); }
+  else if(d.lv!==undefined){ LD.lav[+d.lv][d.k]=t.value; if(d.k==="btu" && e.type==="change") renderLav(); else lavCalc(); ldSave(); }
   else if(d.chk!==undefined){ LD.chk[+d.chk]=t.checked; ldSave(); }
-  else if(d.ld!==undefined){ if(t.id==="lSitPad" && t.value){ $("lCons").value=t.value; } ldSave(); }
+  else if(d.ld!==undefined){ if(t.id==="lSitPad" && t.value){ $("lCons").value=t.value; } if(t.id.startsWith("w")) lavCalc(); ldSave(); }
 }
 document.addEventListener("input", ldHandler); document.addEventListener("change", ldHandler);
 document.addEventListener("click", e=>{
   const d=e.target.dataset||{};
   if(d.delap!==undefined){ LD.aps.splice(+d.delap,1); renderAps(); ldSave(); }
   if(d.delrl!==undefined){ LD.rel.splice(+d.delrl,1); renderRel(); ldSave(); }
+  if(d.dellv!==undefined){ LD.lav.splice(+d.dellv,1); renderLav(); ldSave(); }
 });
 $("apAdd").addEventListener("click", ()=>{ LD.aps.push(newAp()); renderAps(); ldSave(); });
+$("lavAdd").addEventListener("click", ()=>{ const last=LD.lav[LD.lav.length-1]; const n=newLav(); if(last){ n.btu=last.btu; n.tipo=last.tipo; } LD.lav.push(n); renderLav(); ldSave(); });
 $("relAdd").addEventListener("click", ()=>{ const last=LD.rel[LD.rel.length-1]; const n=newRel(); if(last) n.data=last.data; LD.rel.push(n); renderRel(); ldSave(); });
 // CEP do laudo e do relatório
 document.addEventListener("input", async e=>{
@@ -1195,17 +1257,18 @@ document.addEventListener("input", async e=>{
   if(dg.length!==8 || t.dataset.last===dg) return; t.dataset.last=dg;
   try{ const j=await (await fetch("https://viacep.com.br/ws/"+dg+"/json/")).json(); if(j.erro) return;
     if(t.dataset.cep==="l"){ $("lEnd").value=j.logradouro||""; $("lBairro").value=j.bairro||""; $("lCidade").value=j.localidade+" – "+j.uf; $("lNum").focus(); }
+    else if(t.dataset.cep==="w"){ $("wEnd").value=[j.logradouro, j.bairro].filter(Boolean).join(", "); $("wCidade").value=j.localidade+"/"+j.uf; const c=j.localidade.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase(); $("wZone").value = (c==="jacarei"||c==="sao jose dos campos") ? "50" : (c==="cacapava"||c==="taubate") ? "100" : (j.uf==="SP" && /sao paulo|guarulhos|osasco|santo andre|sao bernardo|sao caetano|diadema|maua|barueri|carapicuiba|cotia|itapevi|taboao|embu|mogi das cruzes|suzano|poa|ferraz|itaquaquecetuba|aruja|santa isabel|guararema|caieiras|cajamar|franco da rocha|francisco morato|mairipora|santana de parnaiba|jandira|itapecerica|ribeirao pires/.test(c)) ? "300" : $("wZone").value; lavCalc(); $("wNum").focus(); }
     else { $("rEnd").value=(j.logradouro||"")+", "+($("rNum").value||"")+" - "+(j.bairro||"")+", "+j.localidade+" - "+j.uf+", "+t.value; $("rNum").focus(); }
     ldSave(); }catch(_){}
 });
 $("rNum").addEventListener("input", ()=>{ const v=$("rEnd").value, k=v.indexOf(", "), k2=v.indexOf(" - "); if(k>0 && k2>k) { $("rEnd").value = v.slice(0,k)+", "+$("rNum").value+v.slice(k2); ldSave(); } });
 function ldInit(){
   let o=null; try{ o=JSON.parse(localStorage.getItem(LKEY)||"null"); }catch(_){}
-  if(o){ LD.aps=o.aps||[]; LD.rel=o.rel||[]; if(Array.isArray(o.chk)) LD.chk=CHECK.map((c,i)=> o.chk[i]!==undefined ? o.chk[i] : !!c[1]); if(o.f) Object.keys(o.f).forEach(id=>{ const el=$(id); if(el) el.value=o.f[id]; }); }
-  if(!LD.aps.length) LD.aps=[newAp()]; if(!LD.rel.length) LD.rel=[newRel()];
+  if(o){ LD.aps=o.aps||[]; LD.rel=o.rel||[]; LD.lav=o.lav||[]; if(Array.isArray(o.chk)) LD.chk=CHECK.map((c,i)=> o.chk[i]!==undefined ? o.chk[i] : !!c[1]); if(o.f) Object.keys(o.f).forEach(id=>{ const el=$(id); if(el) el.value=o.f[id]; }); }
+  if(!LD.aps.length) LD.aps=[newAp()]; if(!LD.rel.length) LD.rel=[newRel()]; if(!LD.lav.length) LD.lav=[newLav()];
   if(!$("lData").value) $("lData").value=todayISO();
   if(!$("rRef").value){ const d=new Date(); $("rRef").value = MESES[d.getMonth()].replace(/^./,c=>c.toUpperCase())+"/"+d.getFullYear(); }
-  renderChk(); renderAps(); renderRel();
+  renderChk(); renderAps(); renderRel(); renderLav();
 }
 // ---- PDF (laudo / relatório) ----
 const C_BLUE=[31,71,123], C_TXT=[30,34,40], C_MUT=[110,116,125];
@@ -1298,8 +1361,28 @@ function buildRelat(){
   if(obs.length){ pdfSection(st, "Observações e soluções"); obs.forEach(a=>{ pdfPara(st, "•  "+(a.sala||"Aparelho")+": "+a.obs, {indent:2, gap:2.5}); }); }
   pdfFooter(st); return st.doc;
 }
+function buildLav(){
+  const st=pdfNew(); pdfHeader(st, "ORÇAMENTO DE LAVAGEM"); const r=lavCalc(); const d=todayISO();
+  const cid=($("wCidade").value||"Jacareí").split("/")[0].trim();
+  pdfPara(st, cid+", "+extenso(d), {align:"right", gap:4});
+  const end=[$("wEnd").value, $("wNum").value].filter(Boolean); const endTxt = end.length>1 ? end[0].replace(/^([^,]+)(,?)/, "$1, "+end[1]+"$2") : (end[0]||"");
+  pdfKV(st,"Cliente",$("wNome").value); if($("wTel").value) pdfKV(st,"Telefone",$("wTel").value); pdfKV(st,"Endereço",endTxt); pdfKV(st,"Cidade",$("wCidade").value); st.y+=4;
+  const rows = LD.lav.map(a=>["Lavagem / higienização – "+a.tipo+" "+Number(a.btu).toLocaleString("pt-BR")+" BTU's", a.amb||"—", brl(lavPrice(a))]);
+  if(r.zone>0) rows.push(["Deslocamento até o local","ida e volta", brl(r.zone)]);
+  if(r.add>0) rows.push([$("wAddDesc").value||"Serviço adicional","", brl(r.add)]);
+  if(r.desc>0) rows.push(["Desconto","", "- "+brl(r.desc)]);
+  pdfTable(st, [{h:"Descrição",w:104},{h:"Ambiente",w:44,a:"center"},{h:"Valor",w:30,a:"center"}], rows, {fs:9.5, after:4});
+  const {doc,M}=st; pdfEnsure(st,16); doc.setFillColor(...C_BLUE); doc.roundedRect(M+88, st.y, 90, 13, 2, 2, "F"); doc.setTextColor(255); doc.setFont("helvetica","bold"); doc.setFontSize(10); doc.text("VALOR TOTAL", M+93, st.y+8.3); doc.setFontSize(15); doc.text(brl(r.tot), M+174, st.y+8.8, {align:"right"}); doc.setTextColor(...C_TXT); st.y+=20;
+  const inc=String($("wInc").value||"").split("\n").map(x=>x.trim()).filter(Boolean);
+  if(inc.length){ pdfSection(st,"O que está incluso"); inc.forEach(x=>pdfPara(st,"•  "+x,{indent:2, gap:1.5})); st.y+=3; }
+  pdfSection(st,"Condições");
+  pdfPara(st,"Forma de pagamento: PIX, dinheiro ou cartão.",{gap:1.5}); pdfPara(st,"Validade do orçamento: "+$("wVal").value+" dias.",{gap:1.5}); pdfPara(st,"Recomendação: lavagem a cada 6 meses para uso residencial e a cada 3 meses para uso comercial.",{gap:6});
+  pdfEnsure(st,22); const cw=178/2; [["Gelar BR", "Responsável"],[$("wNome").value||" ","De acordo"]].forEach(([n,t],i)=>{ const x=M+i*cw; doc.setDrawColor(120); doc.line(x+8, st.y+8, x+cw-8, st.y+8); doc.setFontSize(9.5); doc.setFont("helvetica","bold"); doc.text(n, x+cw/2, st.y+13, {align:"center"}); doc.setFont("helvetica","normal"); doc.setTextColor(...C_MUT); doc.text(t, x+cw/2, st.y+17.5, {align:"center"}); doc.setTextColor(...C_TXT); });
+  pdfFooter(st); return st.doc;
+}
 function safeName(v){ return String(v||"cliente").replace(/[\\/:*?"<>|]+/g,"").slice(0,60); }
 $("lPdf").addEventListener("click", ()=>{ if(!window.jspdf){ toast("O gerador de PDF não carregou. Recarregue a página.", true); return; } if(!$("lNome").value.trim()){ toast("Preencha o nome do cliente.", true); $("lNome").focus(); return; } buildLaudo().save("Laudo técnico - "+safeName($("lNome").value)+".pdf"); toast("Laudo gerado."); });
+$("wPdf").addEventListener("click", ()=>{ if(!window.jspdf){ toast("O gerador de PDF não carregou. Recarregue a página.", true); return; } if(!$("wNome").value.trim()){ toast("Preencha o nome do cliente.", true); $("wNome").focus(); return; } const falta=LD.lav.some(a=>+a.btu>18000 && !num(a.val)); if(falta){ toast("Digite o valor da lavagem dos aparelhos acima de 18 mil BTU.", true); return; } buildLav().save("Orçamento de lavagem - "+safeName($("wNome").value)+".pdf"); toast("Orçamento de lavagem gerado."); });
 $("rPdf").addEventListener("click", ()=>{ if(!window.jspdf){ toast("O gerador de PDF não carregou. Recarregue a página.", true); return; } if(!$("rNome").value.trim()){ toast("Preencha o nome do cliente.", true); $("rNome").focus(); return; } buildRelat().save("Relatório de manutenção - "+safeName($("rNome").value)+".pdf"); toast("Relatório gerado."); });
 ldInit();
 // Abas: completo x por valor
@@ -1307,6 +1390,7 @@ function setMode(m){
   document.body.classList.toggle("mode-valor", m==="valor");
   document.body.classList.toggle("mode-laudo", m==="laudo");
   document.body.classList.toggle("mode-relat", m==="relat");
+  document.body.classList.toggle("mode-lav", m==="lav");
   document.querySelectorAll("#modeTabs button").forEach(b=>b.classList.toggle("on", b.dataset.mode===m));
   try{ localStorage.setItem("gelar-mode", m); }catch(_){}
   if(m==="valor") $("valorTotal").value = $("finalPrice").value;
