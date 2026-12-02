@@ -299,7 +299,7 @@ details[open] summary{margin-bottom:14px}
   </section>
   <section>
     <h2>Aparelhos para lavar</h2>
-    <p class="note">Até 18 mil BTU o padrão é R$ 250 por aparelho (pode alterar). Acima disso, digite o valor.</p>
+    <p class="note">Padrão: R$ 250 até 12 mil BTU · R$ 350 para 18 e 24 mil (já com transporte, sem deslocamento) · acima disso, digite o valor. Todos podem ser alterados.</p>
     <div id="lavList"></div>
     <button type="button" class="btn-add" id="lavAdd">+ Adicionar aparelho</button>
   </section>
@@ -863,9 +863,9 @@ function calc(){
 
   const fpEl = $("finalPrice");
   const btu = parseInt(String(cap.name||"").replace(/\D/g,""))||0;
-  const washOn = $("wash").value==="1", washAuto = btu>0 && btu<=18000; // lavagem: R$ 250 ate 18 mil BTU; acima, valor digitado
+  const washOn = $("wash").value==="1", washAuto = btu>0 && btu<=24000; // lavagem: R$ 250 ate 18 mil BTU; acima, valor digitado
   { const wb=$("washVal").closest(".lbl, label"); if(wb) wb.style.display = (washOn && !washAuto) ? "" : "none"; }
-  const wash = washOn ? (washAuto ? 250*q : num($("washVal").value)) : 0;
+  const wash = washOn ? (washAuto ? (btu<18000 ? 250 : 350)*q : num($("washVal").value)) : 0;
   const adds = num($("addVal").value), addsDesc = $("addDesc").value.trim();
   const xlab = num($("xlVal").value), xlMot = $("xlMot").value;
   const addTot = wash + adds + xlab;
@@ -1298,7 +1298,9 @@ const extenso = iso => { const [y,m,d]=iso.split("-"); return (+d)+" de "+MESES[
 const escH = v => String(v==null?"":v).replace(/[&<>"]/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const newAp = () => ({desc:"Split Hi-wall", fab:"", modelo:"", btu:"9000", amb:"", fix:"", rot:"", r:{gas:"R410A"}});
 const newLav = () => ({btu:"9000", tipo:"Hi-wall", marca:"", amb:"", val:""});
-const lavPrice = a => String(a.val||"").trim()!=="" ? num(a.val) : ((+a.btu<=18000) ? 250 : 0);
+const lavBase = btu => (+btu>0 && +btu<18000) ? 250 : (+btu>=18000 && +btu<=24000 ? 350 : 0); // 18 e 24 mil: R$ 350 já com transporte
+const lavTransp = a => +a.btu>=18000 && +a.btu<=24000;
+const lavPrice = a => String(a.val||"").trim()!=="" ? num(a.val) : lavBase(a.btu);
 const newRel = () => ({unid:"", sala:"", marca:"", btu:"9000", psi:"", gas:"R410A", data:todayISO(), sit:"Manutenção OK", obs:""});
 let LD = {aps:[], rel:[], lav:[], relEnd:{}, chk:CHECK.map(c=>!!c[1])};
 function ldSave(){ try{ const f={}; document.querySelectorAll("[data-ld]").forEach(el=>{ f[el.id]=el.value; }); localStorage.setItem(LKEY, JSON.stringify({aps:LD.aps, rel:LD.rel, lav:LD.lav, relEnd:LD.relEnd, chk:LD.chk, f})); }catch(_){} }
@@ -1340,18 +1342,18 @@ function renderRel(){
   }).join("");
 }
 function lavCalc(){
-  const items = LD.lav.reduce((a,x)=>a+lavPrice(x),0), zone=$("wDesOn").value==="0" ? 0 : num($("wZone").value), add=num($("wAddVal").value), desc=num($("wDesc").value), xl=num($("wXlVal").value);
+  const items = LD.lav.reduce((a,x)=>a+lavPrice(x),0), zone=($("wDesOn").value==="0" || LD.lav.some(lavTransp)) ? 0 : num($("wZone").value), add=num($("wAddVal").value), desc=num($("wDesc").value), xl=num($("wXlVal").value);
   const tot = Math.max(0, items + zone + add + xl - desc); $("wTot").textContent = brl(tot); return {items, zone, add, xl, desc, tot};
 }
 function renderLav(){
   $("lavList").innerHTML = LD.lav.map((a,i)=>{
-    const A = k => 'data-lv="'+i+'" data-k="'+k+'"'; const auto = +a.btu<=18000;
+    const A = k => 'data-lv="'+i+'" data-k="'+k+'"'; const auto = lavBase(a.btu)>0;
     return '<div class="ap-card"><div class="ap-head"><b>Aparelho '+(i+1)+'</b>'+(LD.lav.length>1?'<button type="button" class="ap-del" data-dellv="'+i+'">Remover</button>':'')+'</div><div class="fields">'+
       '<label>Capacidade (BTU)'+selH(A("btu"), BTUS, a.btu)+'</label>'+
       '<label>Tipo'+selH(A("tipo"), ["Hi-wall","Piso-teto","Cassete","Janela"], a.tipo)+'</label>'+
       '<label>Ambiente<input type="text" '+A("amb")+' value="'+escH(a.amb)+'" placeholder="Ex.: Quarto"></label>'+
       '<label>Marca<input type="text" '+A("marca")+' value="'+escH(a.marca||"")+'" placeholder="Ex.: Gree"></label>'+
-      '<label>Valor da lavagem (R$)<input type="text" inputmode="decimal" '+A("val")+' value="'+escH(a.val)+'" placeholder="'+(auto?"250 (padrão)":"Digite o valor")+'"></label>'+
+      '<label>Valor da lavagem (R$)<input type="text" inputmode="decimal" '+A("val")+' value="'+escH(a.val)+'" placeholder="'+(auto? lavBase(a.btu)+" (padrão"+(lavTransp(a)?", com transporte":"")+")" : "Digite o valor")+'"></label>'+
       '</div></div>';
   }).join("");
   lavCalc();
