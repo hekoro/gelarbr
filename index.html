@@ -225,9 +225,10 @@ details[open] summary{margin-bottom:14px}
     <h2 style="margin-top:14px">Unidades e aparelhos</h2>
     <div id="ctAps"></div>
     <button type="button" class="btn-add" id="ctUnAdd">+ Adicionar unidade</button>
+    <div class="fields" style="margin-top:16px"><label>Data da manutenção<input id="ctData" type="date"></label><label>Referente ao mês<select id="ctMes"></select></label></div>
     <div style="display:grid;gap:10px;margin-top:14px">
       <button type="button" class="btn-pdf" id="ctSave">Salvar contrato</button>
-      <button type="button" class="btn-pdf" id="ctRel" style="background:var(--navy)">Fazer relatório do mês</button>
+      <button type="button" class="btn-pdf" id="ctRel" style="background:var(--navy)">Fazer relatório do mês selecionado</button>
       <button type="button" class="btn-pdf" id="ctLaudo" style="background:var(--navy)">Fazer laudo técnico</button>
       <button type="button" class="ap-del" id="ctDel">Excluir contrato</button>
     </div>
@@ -1353,15 +1354,21 @@ function ldInit(){
 const C_BLUE=[31,71,123], C_TXT=[30,34,40], C_MUT=[110,116,125];
 function pdfNew(){ const { jsPDF } = window.jspdf; return {doc:new jsPDF({unit:"mm", format:"a4"}), W:210, M:16, y:0}; }
 function pdfEnsure(st,h){ if(st.y+h>270){ st.doc.addPage(); st.y=18; } }
-function pdfHeader(st, title){
+function pdfHeader(st, title, sub){
   const {doc,W,M}=st; const logo = cfg.logo || BUILTIN_LOGO;
-  try{ const p=doc.getImageProperties(logo); const lw=30, lh=lw*p.height/p.width; doc.setFillColor(38,50,74); doc.rect(W-M-lw-3, 7, lw+6, lh+6, "F"); doc.addImage(logo, p.fileType||"PNG", W-M-lw, 10, lw, lh); }catch(_){}
-  doc.setTextColor(...C_BLUE); doc.setFont("helvetica","bold"); doc.setFontSize(15);
-  doc.text("GELAR BR – INSTALAÇÃO E MANUTENÇÃO", M, 17); doc.text("DE AR CONDICIONADO", M, 24);
-  doc.setTextColor(...C_TXT); doc.setFontSize(8.5); doc.setFont("helvetica","bold"); doc.text(EMP.razao+"  ·  CNPJ "+EMP.cnpj, M, 30);
-  doc.setFont("helvetica","normal"); doc.text("Endereço: "+EMP.end, M, 34.5); doc.text("Telefone: "+EMP.tel+"   ·   E-mail: "+EMP.email, M, 39);
-  doc.setTextColor(...C_BLUE); doc.setFont("helvetica","bold"); doc.setFontSize(17); doc.text(title, W/2, 52, {align:"center"});
-  st.y=60; doc.setTextColor(...C_TXT);
+  doc.setFillColor(22,45,90); doc.rect(0, 0, W, 40, "F");
+  doc.setFillColor(78,128,190); doc.rect(0, 40, W, 1.8, "F");
+  let tx = M;
+  try{ const p=doc.getImageProperties(logo); const lh=28, lw=lh*p.width/p.height; doc.addImage(logo, p.fileType||"PNG", M, 6, lw, lh); tx = M+lw+6; }catch(_){}
+  doc.setTextColor(255); doc.setFont("helvetica","bold"); doc.setFontSize(17); doc.text("GELAR BR", tx, 15);
+  doc.setFont("helvetica","normal"); doc.setFontSize(8.5); doc.text("Instalação e manutenção de ar-condicionado", tx, 20.5);
+  doc.setFontSize(7.3); doc.setTextColor(200,214,235);
+  doc.text("CNPJ "+EMP.cnpj+"  ·  "+EMP.tel, tx, 27); doc.text(EMP.end, tx, 31); doc.text(EMP.email, tx, 35);
+  doc.setTextColor(255); doc.setFont("helvetica","bold"); doc.setFontSize(12.5);
+  const tl = doc.splitTextToSize(title, 66); let ty = 14; tl.forEach(l=>{ doc.text(l, W-M, ty, {align:"right"}); ty+=5.4; });
+  if(sub){ doc.setFont("helvetica","normal"); doc.setFontSize(10); doc.setTextColor(200,214,235); doc.text(sub, W-M, ty+1.5, {align:"right"}); ty+=6; }
+  doc.setFontSize(7.8); doc.setTextColor(170,190,220); doc.text("Emitido em "+fmtD(todayISO()), W-M, Math.max(ty+1.5, 35), {align:"right"});
+  st.y=50; doc.setTextColor(...C_TXT); doc.setFont("helvetica","normal");
 }
 function pdfFooter(st){
   const {doc,W,M}=st; const n=doc.getNumberOfPages();
@@ -1395,7 +1402,7 @@ function pdfTable(st, cols, rows, o={}){
   st.y+=o.after!=null?o.after:4;
 }
 function buildLaudo(){
-  const st=pdfNew(); pdfHeader(st, "LAUDO TÉCNICO");
+  const st=pdfNew(); pdfHeader(st, "LAUDO TÉCNICO", "Execução em "+fmtD($("lData").value||todayISO()));
   const d=$("lData").value||todayISO(), per=+$("lPer").value||90, prox=addDays(d,per), gasOk=$("lGas").value==="1";
   const cid=($("lCidade").value||"Jacareí").split(/ – | - |\//)[0].trim();
   pdfPara(st, cid+", "+extenso(d), {align:"right", gap:4});
@@ -1430,7 +1437,7 @@ function buildLaudo(){
   st.y+=22; pdfFooter(st); return st.doc;
 }
 function buildRelat(){
-  const st=pdfNew(); pdfHeader(st, "RELATÓRIO DE MANUTENÇÃO");
+  const st=pdfNew(); pdfHeader(st, "RELATÓRIO DE MANUTENÇÃO", "Referente a "+($("rRef").value||""));
   pdfPara(st, "Condições dos aparelhos de ar-condicionado – Referente a "+($("rRef").value||""), {bold:true, fs:12, color:C_BLUE, gap:2});
   pdfPara(st, "Segue o relatório detalhado das condições dos aparelhos de ar-condicionado nas suas instalações, incluindo os locais, as marcas e a data da última manutenção realizada.", {gap:5});
   const groups=[]; LD.rel.forEach(a=>{ const k=String(a.unid||"").trim(); let g=groups.find(x=>x.k===k); if(!g){ g={k, items:[]}; groups.push(g); } g.items.push(a); });
@@ -1448,7 +1455,7 @@ function buildRelat(){
   pdfFooter(st); return st.doc;
 }
 function buildLav(){
-  const st=pdfNew(); pdfHeader(st, "ORÇAMENTO DE LAVAGEM E HIGIENIZAÇÃO"); const r=lavCalc(); const d=todayISO();
+  const st=pdfNew(); pdfHeader(st, "ORÇAMENTO DE LAVAGEM E HIGIENIZAÇÃO", "Validade: "+$("wVal").value+" dias"); const r=lavCalc(); const d=todayISO();
   const cid=($("wCidade").value||"Jacareí").split("/")[0].trim();
   pdfPara(st, cid+", "+extenso(d), {align:"right", gap:4});
   const end=[$("wEnd").value, $("wNum").value].filter(Boolean); const endTxt = end.length>1 ? end[0].replace(/^([^,]+)(,?)/, "$1, "+end[1]+"$2") : (end[0]||"");
@@ -1544,9 +1551,9 @@ $("ctDel").addEventListener("click", async ()=>{ if(!CT.cur || !CT.cur.id) retur
 $("ctRel").addEventListener("click", ()=>{ const c=ctRead(); if(!c.nome){ toast("Preencha o nome do cliente.", true); return; }
   $("rNome").value=c.nome; $("rNum").value=c.num||"";
   $("rEnd").value=[[c.end,c.num].filter(Boolean).join(", "), c.bairro, c.cidade].filter(Boolean).join(" - ")+(c.cep?", "+c.cep:"");
-  const d=new Date(); $("rRef").value = MESES[d.getMonth()].replace(/^./,x=>x.toUpperCase())+"/"+d.getFullYear();
+  $("rRef").value = $("ctMes").value;
   LD.relEnd={}; LD.rel=[];
-  c.unids.forEach(u=>{ const k=String(u.nome||"").trim(); if(k) LD.relEnd[k]=u.end||""; (u.aps||[]).forEach(a=>LD.rel.push({unid:k, sala:a.amb, marca:a.marca, btu:a.btu, psi:a.psi||"", gas:a.gas, data:todayISO(), sit:"Manutenção OK", obs:""})); });
+  c.unids.forEach(u=>{ const k=String(u.nome||"").trim(); if(k) LD.relEnd[k]=u.end||""; (u.aps||[]).forEach(a=>LD.rel.push({unid:k, sala:a.amb, marca:a.marca, btu:a.btu, psi:a.psi||"", gas:a.gas, data:($("ctData").value||todayISO()), sit:"Manutenção OK", obs:""})); });
   if(!LD.rel.length) LD.rel=[newRel()];
   renderRel(); ldSave(); setMode("relat"); window.scrollTo(0,0); toast("Relatório preenchido. Ajuste pressão e situação de cada aparelho."); });
 $("ctLaudo").addEventListener("click", ()=>{ const c=ctRead(); if(!c.nome){ toast("Preencha o nome do cliente.", true); return; }
@@ -1556,6 +1563,7 @@ $("ctLaudo").addEventListener("click", ()=>{ const c=ctRead(); if(!c.nome){ toas
   LD.aps = []; c.unids.forEach(u=>(u.aps||[]).forEach(a=>LD.aps.push({desc:a.desc||"Split Hi-wall", fab:a.marca, modelo:a.modelo, btu:a.btu, amb:(multi&&u.nome? u.nome+" – ":"")+(a.amb||""), fix:a.fix, rot:a.rot, r:{gas:a.gas, psi:a.psi||""}})));
   if(!LD.aps.length) LD.aps=[newAp()];
   renderAps(); ldSave(); setMode("laudo"); window.scrollTo(0,0); toast("Laudo preenchido com os dados do contrato."); });
+(function(){ const d=new Date(); const o=[]; for(let k=-6;k<=3;k++){ const x=new Date(d.getFullYear(), d.getMonth()+k, 1); o.push(MESES[x.getMonth()].replace(/^./,c=>c.toUpperCase())+"/"+x.getFullYear()); } $("ctData").value=todayISO(); $("ctData").addEventListener("change", e=>{ const v=e.target.value; if(!v) return; const [y,m]=v.split("-"); const t=MESES[+m-1].replace(/^./,c=>c.toUpperCase())+"/"+y; if(![...$("ctMes").options].some(op=>op.value===t)) $("ctMes").insertAdjacentHTML("afterbegin","<option>"+t+"</option>"); $("ctMes").value=t; }); $("ctMes").innerHTML=o.map((v,i)=>'<option'+(i===6?' selected':'')+'>'+v+'</option>').join(""); })();
 ctApi({acao:"listar"}).catch(()=>{});
 // Abas: completo x por valor
 function setMode(m){
