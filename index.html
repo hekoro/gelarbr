@@ -4,7 +4,10 @@
 .valor-only{display:none}
 body.mode-valor .valor-only{display:block}
 body.mode-valor .full-only{display:none !important}
-.tabs{flex-wrap:wrap}
+.tabs{flex-wrap:wrap;margin-top:22px !important;margin-bottom:20px !important;gap:10px !important}
+.fields{gap:20px 16px !important}
+.fields > label, .fields > .lbl{display:flex !important;flex-direction:column;gap:7px}
+section h2{margin-bottom:14px}
 .tabs button{min-width:45%}
 .laudo-only,.relat-only,.lav-only,.contr-only{display:none}
 body.mode-contr .contr-only{display:block}
@@ -238,6 +241,7 @@ details[open] summary{margin-bottom:14px}
       <label>Número<input id="wNum" data-ld type="text" inputmode="numeric" placeholder="123"></label>
       <label class="wide">Endereço<input id="wEnd" data-ld type="text" placeholder="Rua, bairro"></label>
       <label>Cidade<input id="wCidade" data-ld type="text" placeholder="Jacareí/SP"></label>
+      <label>Cobrar deslocamento?<select id="wDesOn" data-ld><option value="1">Sim</option><option value="0">Não</option></select></label>
       <label>Deslocamento<select id="wZone" data-ld>
         <option value="50">Jacareí / S. J. dos Campos – R$ 50</option><option value="100">Caçapava / Taubaté – R$ 100</option><option value="300">Grande São Paulo – R$ 300</option><option value="0">Sem deslocamento</option>
       </select></label>
@@ -245,7 +249,7 @@ details[open] summary{margin-bottom:14px}
   </section>
   <section>
     <h2>Aparelhos para lavar</h2>
-    <p class="note">Até 18 mil BTU a lavagem é R$ 250 por aparelho. Acima disso, digite o valor.</p>
+    <p class="note">Até 18 mil BTU o padrão é R$ 250 por aparelho (pode alterar). Acima disso, digite o valor.</p>
     <div id="lavList"></div>
     <button type="button" class="btn-add" id="lavAdd">+ Adicionar aparelho</button>
   </section>
@@ -432,6 +436,9 @@ Teste de funcionamento após o serviço</textarea></label>
           <label>Metros de cabo PP
             <input id="ovCab" type="text" inputmode="decimal" placeholder="auto">
           </label>
+          <label>Marca do aparelho
+            <input id="marca" type="text" placeholder="Ex.: Samsung">
+          </label>
           <label>Tipo do aparelho
             <select id="tipo"><option value="hw">Hi-wall</option><option value="pt">Piso-teto</option></select>
           </label>
@@ -444,6 +451,7 @@ Teste de funcionamento após o serviço</textarea></label>
               <option value="100">Caçapava / Taubaté – R$ 100</option>
               <option value="300">Grande São Paulo – R$ 300</option>
               <option value="km">Outra cidade (por km)</option>
+              <option value="0">Sem deslocamento</option>
             </select>
           </label>
           <label>Distância (km, só ida)
@@ -665,7 +673,7 @@ const BUILTIN_LOGO = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAYIAAAFMCAYA
 const KEY = "gelar-orcamento-v3";
 const DRAFT = KEY + "-draft";
 const PT_EXTRA = 250; // custo extra do piso-teto (tirantes + suporte da evaporadora) por aparelho
-const DRAFT_IDS = ["cuPrice","cliName","cliPhone","cliDoc","cliCep","cliNum","cliAddr","cliCity","cliEmail","zone","tipo","pump","wash","washVal","addDesc","addVal","xlMot","xlVal","ovTub","ovIso","ovCab","ovDrn","ovSup","ovCon","cap","meters","qty","drain","km","periods","extra","scaf","diff","obs","finalPrice"];
+const DRAFT_IDS = ["cuPrice","cliName","cliPhone","cliDoc","cliCep","cliNum","cliAddr","cliCity","cliEmail","zone","marca","tipo","pump","wash","washVal","addDesc","addVal","xlMot","xlVal","ovTub","ovIso","ovCab","ovDrn","ovSup","ovCon","cap","meters","qty","drain","km","periods","extra","scaf","diff","obs","finalPrice"];
 const numFields = ["inst","help","km","scaf4","scaf7","diff1","diff2","loss","iso","cable","drain","bracket","cons","tax","lmin","minm","sugm","valid"];
 const strFields = ["name","razao","slogan","cnpj","phone","email","site","addr","pay","warranty","nr35"];
 
@@ -842,7 +850,7 @@ function calc(){
 
   $("cuNote").textContent = `Neste orçamento: ${f2(kgEach*q)} kg de cobre = ${brl(kgEach*cu*q)}. Cada R$ 1,00 a mais no kg aumenta o mínimo em ${brl(kgEach*q/(floorWins?(1-tax):(1-tax-minm)))}.`;
 
-  Q = {tipo:$("tipo").value, wash, adds, addsDesc, addTot, xlab, xlMot, cap, m, q, min:minT, sug:sugT, cu, mat: matItems, lab, matCost, labCost, cost, finalP, matOut, labOut, taxOut, travelOut, scaf, scafName, diff, diffName, diffSel, per, withHelp, km, drainM};
+  Q = {marca:$("marca").value.trim(), tipo:$("tipo").value, wash, adds, addsDesc, addTot, xlab, xlMot, cap, m, q, min:minT, sug:sugT, cu, mat: matItems, lab, matCost, labCost, cost, finalP, matOut, labOut, taxOut, travelOut, scaf, scafName, diff, diffName, diffSel, per, withHelp, km, drainM};
 }
 
 function client(){
@@ -854,7 +862,7 @@ function quoteNo(){
   return `${String(d.getFullYear()).slice(2)}${p(d.getMonth()+1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}`;
 }
 function serviceLine(o){
-  return `Instalação de ar-condicionado ${o.tipo==="pt"?"piso-teto":"split hi-wall"} ${o.cap.name}${o.q>1?` (${o.q} aparelhos)`:""}, com ${f2(o.m)} m de tubulação de cobre por aparelho, vácuo, teste de vazamento e partida do equipamento.`;
+  return `Instalação de ar-condicionado ${o.tipo==="pt"?"piso-teto":"split hi-wall"}${o.marca?" "+o.marca:""} ${o.cap.name}${o.q>1?` (${o.q} aparelhos)`:""}, com ${f2(o.m)} m de tubulação de cobre por aparelho, vácuo, teste de vazamento e partida do equipamento.`;
 }
 
 function quoteText(){
@@ -1237,8 +1245,8 @@ const MESES = ["janeiro","fevereiro","março","abril","maio","junho","julho","ag
 const extenso = iso => { const [y,m,d]=iso.split("-"); return (+d)+" de "+MESES[+m-1]+" de "+y; };
 const escH = v => String(v==null?"":v).replace(/[&<>"]/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const newAp = () => ({desc:"Split Hi-wall", fab:"", modelo:"", btu:"9000", amb:"", fix:"", rot:"", r:{gas:"R410A"}});
-const newLav = () => ({btu:"9000", tipo:"Hi-wall", amb:"", val:""});
-const lavPrice = a => (+a.btu<=18000) ? 250 : num(a.val);
+const newLav = () => ({btu:"9000", tipo:"Hi-wall", marca:"", amb:"", val:""});
+const lavPrice = a => String(a.val||"").trim()!=="" ? num(a.val) : ((+a.btu<=18000) ? 250 : 0);
 const newRel = () => ({sala:"", marca:"", btu:"9000", gas:"R410A", data:todayISO(), sit:"Manutenção OK", obs:""});
 let LD = {aps:[], rel:[], lav:[], chk:CHECK.map(c=>!!c[1])};
 function ldSave(){ try{ const f={}; document.querySelectorAll("[data-ld]").forEach(el=>{ f[el.id]=el.value; }); localStorage.setItem(LKEY, JSON.stringify({aps:LD.aps, rel:LD.rel, lav:LD.lav, chk:LD.chk, f})); }catch(_){} }
@@ -1275,7 +1283,7 @@ function renderRel(){
   }).join("");
 }
 function lavCalc(){
-  const items = LD.lav.reduce((a,x)=>a+lavPrice(x),0), zone=num($("wZone").value), add=num($("wAddVal").value), desc=num($("wDesc").value), xl=num($("wXlVal").value);
+  const items = LD.lav.reduce((a,x)=>a+lavPrice(x),0), zone=$("wDesOn").value==="0" ? 0 : num($("wZone").value), add=num($("wAddVal").value), desc=num($("wDesc").value), xl=num($("wXlVal").value);
   const tot = Math.max(0, items + zone + add + xl - desc); $("wTot").textContent = brl(tot); return {items, zone, add, xl, desc, tot};
 }
 function renderLav(){
@@ -1285,7 +1293,8 @@ function renderLav(){
       '<label>Capacidade (BTU)'+selH(A("btu"), BTUS, a.btu)+'</label>'+
       '<label>Tipo'+selH(A("tipo"), ["Hi-wall","Piso-teto","Cassete","Janela"], a.tipo)+'</label>'+
       '<label>Ambiente<input type="text" '+A("amb")+' value="'+escH(a.amb)+'" placeholder="Ex.: Quarto"></label>'+
-      (auto ? '<label>Valor<input type="text" value="R$ 250,00" disabled></label>' : '<label>Valor da lavagem (R$)<input type="text" inputmode="decimal" '+A("val")+' value="'+escH(a.val)+'" placeholder="Digite o valor"></label>')+
+      '<label>Marca<input type="text" '+A("marca")+' value="'+escH(a.marca||"")+'" placeholder="Ex.: Gree"></label>'+
+      '<label>Valor da lavagem (R$)<input type="text" inputmode="decimal" '+A("val")+' value="'+escH(a.val)+'" placeholder="'+(auto?"250 (padrão)":"Digite o valor")+'"></label>'+
       '</div></div>';
   }).join("");
   lavCalc();
@@ -1306,7 +1315,7 @@ document.addEventListener("click", e=>{
   if(d.dellv!==undefined){ LD.lav.splice(+d.dellv,1); renderLav(); ldSave(); }
 });
 $("apAdd").addEventListener("click", ()=>{ LD.aps.push(newAp()); renderAps(); ldSave(); });
-$("lavAdd").addEventListener("click", ()=>{ const last=LD.lav[LD.lav.length-1]; const n=newLav(); if(last){ n.btu=last.btu; n.tipo=last.tipo; } LD.lav.push(n); renderLav(); ldSave(); });
+$("lavAdd").addEventListener("click", ()=>{ const last=LD.lav[LD.lav.length-1]; const n=newLav(); if(last){ n.btu=last.btu; n.tipo=last.tipo; n.marca=last.marca||""; } LD.lav.push(n); renderLav(); ldSave(); });
 $("relAdd").addEventListener("click", ()=>{ const last=LD.rel[LD.rel.length-1]; const n=newRel(); if(last) n.data=last.data; LD.rel.push(n); renderRel(); ldSave(); });
 // CEP do laudo e do relatório
 document.addEventListener("input", async e=>{
@@ -1426,7 +1435,7 @@ function buildLav(){
   pdfPara(st, cid+", "+extenso(d), {align:"right", gap:4});
   const end=[$("wEnd").value, $("wNum").value].filter(Boolean); const endTxt = end.length>1 ? end[0].replace(/^([^,]+)(,?)/, "$1, "+end[1]+"$2") : (end[0]||"");
   pdfKV(st,"Cliente",$("wNome").value); if($("wTel").value) pdfKV(st,"Telefone",$("wTel").value); pdfKV(st,"Endereço",endTxt); pdfKV(st,"Cidade",$("wCidade").value); st.y+=4;
-  const rows = LD.lav.map(a=>["Lavagem / higienização – "+a.tipo+" "+Number(a.btu).toLocaleString("pt-BR")+" BTU's", a.amb||"—", brl(lavPrice(a))]);
+  const rows = LD.lav.map(a=>["Lavagem / higienização – "+a.tipo+(a.marca?" "+a.marca:"")+" "+Number(a.btu).toLocaleString("pt-BR")+" BTU's", a.amb||"—", brl(lavPrice(a))]);
   if(r.zone>0) rows.push(["Deslocamento até o local","ida e volta", brl(r.zone)]);
   if(r.xl>0) rows.push(["Mão de obra adicional – "+$("wXlMot").value,"", brl(r.xl)]);
   if(r.add>0) rows.push([$("wAddDesc").value||"Serviço adicional","", brl(r.add)]);
@@ -1442,7 +1451,7 @@ function buildLav(){
 }
 function safeName(v){ return String(v||"cliente").replace(/[\\/:*?"<>|]+/g,"").slice(0,60); }
 $("lPdf").addEventListener("click", ()=>{ if(!window.jspdf){ toast("O gerador de PDF não carregou. Recarregue a página.", true); return; } if(!$("lNome").value.trim()){ toast("Preencha o nome do cliente.", true); $("lNome").focus(); return; } buildLaudo().save("Laudo técnico - "+safeName($("lNome").value)+".pdf"); toast("Laudo gerado."); });
-$("wPdf").addEventListener("click", ()=>{ if(!window.jspdf){ toast("O gerador de PDF não carregou. Recarregue a página.", true); return; } if(!$("wNome").value.trim()){ toast("Preencha o nome do cliente.", true); $("wNome").focus(); return; } const falta=LD.lav.some(a=>+a.btu>18000 && !num(a.val)); if(falta){ toast("Digite o valor da lavagem dos aparelhos acima de 18 mil BTU.", true); return; } buildLav().save("Orçamento de lavagem - "+safeName($("wNome").value)+".pdf"); toast("Orçamento de lavagem gerado."); });
+$("wPdf").addEventListener("click", ()=>{ if(!window.jspdf){ toast("O gerador de PDF não carregou. Recarregue a página.", true); return; } if(!$("wNome").value.trim()){ toast("Preencha o nome do cliente.", true); $("wNome").focus(); return; } const falta=LD.lav.some(a=>lavPrice(a)<=0); if(falta){ toast("Digite o valor da lavagem dos aparelhos acima de 18 mil BTU.", true); return; } buildLav().save("Orçamento de lavagem - "+safeName($("wNome").value)+".pdf"); toast("Orçamento de lavagem gerado."); });
 $("rPdf").addEventListener("click", ()=>{ if(!window.jspdf){ toast("O gerador de PDF não carregou. Recarregue a página.", true); return; } if(!$("rNome").value.trim()){ toast("Preencha o nome do cliente.", true); $("rNome").focus(); return; } buildRelat().save("Relatório de manutenção - "+safeName($("rNome").value)+".pdf"); toast("Relatório gerado."); });
 ldInit();
 
