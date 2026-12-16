@@ -9,7 +9,9 @@ function gl_start() {
   ini_set('session.gc_maxlifetime', '2592000');
   ini_set('session.use_strict_mode', '1');
   session_name('GELARSESS');
-  session_set_cookie_params(['lifetime' => 2592000, 'path' => '/gelar/', 'secure' => true, 'httponly' => true, 'samesite' => 'Lax']);
+  // Cookie vale para a pasta onde o app está: /gelar/ em connectcards.com.br, / no domínio da Gelar
+  $pasta = rtrim(str_replace('\\', '/', dirname((string)($_SERVER['SCRIPT_NAME'] ?? '/'))), '/') . '/';
+  session_set_cookie_params(['lifetime' => 2592000, 'path' => $pasta, 'secure' => true, 'httponly' => true, 'samesite' => 'Lax']);
   session_start();
 }
 function gl_users() {

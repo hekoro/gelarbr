@@ -1,7 +1,7 @@
 <?php
 // Atualiza o app GelarBR a partir do GitHub (hekoro/gelarbr, branch main).
 // Só copia arquivos desta lista fixa; não mexe em gelar-dados (usuários, contratos, fotos).
-// Abrir https://connectcards.com.br/gelar/atualizar.php aplica a última versão publicada no GitHub.
+// Abrir <endereço do app>/atualizar.php aplica a última versão publicada no GitHub.
 // Quem pode disparar: administrador logado no app, ou quem enviar o cabeçalho X-Gelar-Deploy com a chave
 // cujo SHA-256 (hex) está em gelar-dados/deploy-chave.sha256 (arquivo opcional, fora da pasta pública).
 require __DIR__ . '/auth.php';
