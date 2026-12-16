@@ -66,6 +66,13 @@ body.mode-rec .grid, body.mode-rec #mbar{display:none !important}
 .orc-item b{white-space:nowrap}
 .orc-item button{flex:none;padding:10px 14px;border-radius:10px;border:0;background:var(--blue);color:#fff;font-weight:600;cursor:pointer;white-space:nowrap}
 .orc-item.done{opacity:.75}
+.rh-sit{display:inline-block;font-size:.72rem;font-weight:700;border-radius:999px;padding:1px 8px;margin-left:6px;vertical-align:middle}
+.rh-sit.aguardando{background:#fff0d6;color:#8a5200}.rh-sit.enviado{background:#e3f4ea;color:#1d7a4c}.rh-sit.cancelado{background:#fde4e2;color:#b3261e}
+.rh-item.cancelado b{text-decoration:line-through}
+.rh-info{display:block;color:var(--muted);font-size:.82rem;margin-top:2px}
+.rh-btns{display:flex;flex-wrap:wrap;gap:8px;flex:none}
+.orc-item .rh-btns button.sec{background:var(--surface);color:var(--blue);border:1.5px solid var(--blue)}
+.orc-item .rh-btns button.del{background:var(--bad)}
 .orc-tag{display:inline-block;font-size:.72rem;font-weight:600;color:var(--ok);border:1px solid currentColor;border-radius:999px;padding:0 6px;margin-left:4px}
 body.mode-lav .grid, body.mode-lav #mbar{display:none !important}
 .lav-total{display:flex;justify-content:space-between;align-items:center;background:var(--navy);color:#fff;border-radius:12px;padding:14px 16px;margin:12px 0;font-weight:700;font-size:1.2rem}
@@ -331,8 +338,14 @@ details[open] summary{margin-bottom:14px}
   </section>
   <div class="lav-total"><span>Valor do recibo</span><span id="recTot">R$ 0,00</span></div>
   <p class="rec-ext" id="recExt"></p>
-  <button type="button" class="btn-pdf" id="recPdf">Gerar PDF do recibo</button>
+  <button type="button" class="btn-pdf" id="recPdf">Gerar recibo (PDF)</button>
   <button type="button" class="btn-add" id="recLimpar" style="margin-top:10px">Limpar para um recibo novo</button>
+  <section style="margin-top:18px">
+    <h2>Histórico de recibos</h2>
+    <p class="note" style="margin-top:0">Todo recibo gerado fica aqui, para toda a equipe. Antes de confirmar o envio dá para apagar; depois de confirmado, só baixar a 2ª via ou cancelar com motivo.</p>
+    <input id="rhBusca" type="search" placeholder="Buscar por nome do cliente" autocomplete="off">
+    <div id="rhList"><p class="note">Carregando...</p></div>
+  </section>
 </div>
 <div class="doc-panel lav-only">
   <section>
@@ -1471,7 +1484,7 @@ function pdfHeader(st, title, sub){
   doc.setTextColor(255); doc.setFont("helvetica","bold"); doc.setFontSize(12.5);
   const tl = doc.splitTextToSize(title, 66); let ty = 14; tl.forEach(l=>{ doc.text(l, W-M, ty, {align:"right"}); ty+=5.4; });
   if(sub){ doc.setFont("helvetica","normal"); doc.setFontSize(10); doc.setTextColor(200,214,235); doc.text(sub, W-M, ty+1.5, {align:"right"}); ty+=6; }
-  doc.setFontSize(7.8); doc.setTextColor(170,190,220); doc.text("Emitido em "+fmtD(todayISO()), W-M, Math.max(ty+1.5, 35), {align:"right"});
+  doc.setFontSize(7.8); doc.setTextColor(170,190,220); doc.text("Emitido em "+fmtD(st.emitido||todayISO()), W-M, Math.max(ty+1.5, 35), {align:"right"});
   st.y=50; doc.setTextColor(...C_TXT); doc.setFont("helvetica","normal");
 }
 function pdfFooter(st){
@@ -1640,22 +1653,38 @@ function recCalc(){
   $("recTot").textContent = brl(v);
   $("recExt").textContent = v>0 ? "("+valorExtenso(v)+")" + (t>v+0.005 ? " · pagamento parcial, saldo de "+brl(t-v) : "") : "";
 }
-function buildRecibo(no){
-  const st=pdfNew(); pdfHeader(st, "RECIBO DE PAGAMENTO", "Nº "+no);
-  const {doc,W,M}=st; const val=num($("recValor").value), tot=num($("recTotal").value), data=$("recData").value||todayISO();
-  const cid=($("recCidade").value||"Jacareí/SP").replace("/"," - ");
+function recDados(){
+  return { nome:$("recNome").value.trim(), docu:$("recDoc").value.trim(), tel:$("recTel").value.trim(), valor:num($("recValor").value), total:num($("recTotal").value),
+    data:$("recData").value||todayISO(), pag:$("recPag").value, tipo:$("recTipo").value, desc:$("recDesc").value.trim(), end:$("recEnd").value.trim(), cidade:$("recCidade").value.trim()||"Jacareí/SP" };
+}
+// r = recibo guardado no servidor; marca = "2ª VIA" ou "CANCELADO" (opcional)
+function buildRecibo(r, marca){
+  const st=pdfNew(); st.emitido = String(r.criadoEm||"").slice(0,10) || todayISO();
+  pdfHeader(st, "RECIBO DE PAGAMENTO", "Nº "+r.no+(marca ? " · "+(marca==="2ª VIA" ? "2ª via" : "cancelado") : ""));
+  const {doc,W,M}=st; const val=+r.valor||0, tot=+r.total||0, data=r.data||todayISO();
+  const cid=(r.cidade||"Jacareí/SP").replace("/"," - ");
+  if(marca){
+    const cor = marca==="2ª VIA" ? [205,218,236] : [240,190,186];
+    doc.saveGraphicsState && doc.saveGraphicsState();
+    try{ doc.setGState(new doc.GState({opacity:0.45})); }catch(_){}
+    doc.setTextColor(...cor); doc.setFont("helvetica","bold"); doc.setFontSize(marca==="2ª VIA" ? 96 : 78);
+    doc.text(marca, W/2, 165, {align:"center", angle:35});
+    doc.restoreGraphicsState && doc.restoreGraphicsState();
+    doc.setTextColor(...C_TXT); doc.setFont("helvetica","normal");
+  }
   // valor em destaque
   doc.setFillColor(232,240,250); doc.roundedRect(M, st.y, W-2*M, 20, 3, 3, "F");
   doc.setFontSize(9); doc.setFont("helvetica","bold"); doc.setTextColor(...C_BLUE); doc.text("RECIBO DE PAGAMENTO", M+6, st.y+8.5);
-  doc.setFont("helvetica","normal"); doc.setTextColor(...C_MUT); doc.text("Pago em "+fmtD(data)+" · "+$("recPag").value, M+6, st.y+14);
+  doc.setFont("helvetica","normal"); doc.setTextColor(...C_MUT); doc.text("Pago em "+fmtD(data)+" · "+(r.pag||""), M+6, st.y+14);
   doc.setFillColor(...C_BLUE); doc.roundedRect(W-M-80, st.y+3, 76, 14, 2, 2, "F"); doc.setTextColor(255); doc.setFont("helvetica","bold"); doc.setFontSize(9); doc.text("VALOR", W-M-75, st.y+11.6); doc.setFontSize(15); doc.text(brl(val), W-M-8, st.y+12, {align:"right"});
   doc.setTextColor(...C_TXT); st.y += 30;
-  const docu=$("recDoc").value.trim(), desc=$("recDesc").value.trim(), end=$("recEnd").value.trim(), parcial = tot>val+0.005;
-  const serv = $("recTipo").value==="Outro serviço" ? (desc||"serviço prestado") : $("recTipo").value.replace(/^./,c=>c.toLowerCase()) + (desc ? " ("+desc+")" : "");
-  pdfPara(st, "Recebemos de "+$("recNome").value.trim()+(docu ? ", CPF/CNPJ "+docu+"," : "")+" a importância de "+brl(val)+" ("+valorExtenso(val)+"), referente a "+serv+(end ? ", realizado em "+end : "")+(parcial ? ", como pagamento parcial" : "")+".", {fs:12, gap:8});
-  pdfKV(st, "Forma de pagamento", $("recPag").value);
+  const docu=r.docu||"", desc=r.desc||"", end=r.end||"", parcial = tot>val+0.005;
+  const serv = (r.tipo==="Outro serviço" || !r.tipo) ? (desc||"serviço prestado") : r.tipo.replace(/^./,c=>c.toLowerCase()) + (desc ? " ("+desc+")" : "");
+  pdfPara(st, "Recebemos de "+r.nome+(docu ? ", CPF/CNPJ "+docu+"," : "")+" a importância de "+brl(val)+" ("+valorExtenso(val)+"), referente a "+serv+(end ? ", realizado em "+end : "")+(parcial ? ", como pagamento parcial" : "")+".", {fs:12, gap:8});
+  pdfKV(st, "Forma de pagamento", r.pag);
   pdfKV(st, "Data do pagamento", fmtD(data));
   if(tot>0){ pdfKV(st, "Valor total do serviço", brl(tot)); if(parcial) pdfKV(st, "Saldo restante", brl(tot-val)); }
+  if(marca==="CANCELADO"){ st.y += 4; pdfPara(st, "RECIBO CANCELADO em "+fmtDH(r.canceladoEm)+" por "+((r.canceladoPor||{}).nome||"")+". Motivo: "+(r.motivo||""), {fs:10.5, bold:true, color:[179,38,30], gap:3}); }
   st.y += 8;
   pdfPara(st, "Para clareza, firmamos o presente recibo.", {fs:11, gap:3});
   pdfPara(st, cid+", "+extenso(data)+".", {fs:11, gap:4});
@@ -1666,23 +1695,83 @@ function buildRecibo(no){
   doc.setTextColor(...C_TXT);
   pdfFooter(st); return st.doc;
 }
+function fmtDH(iso){ if(!iso) return ""; const d=new Date(iso); if(isNaN(d)) return String(iso); const p=n=>String(n).padStart(2,"0"); return p(d.getDate())+"/"+p(d.getMonth()+1)+"/"+d.getFullYear()+" às "+p(d.getHours())+":"+p(d.getMinutes()); }
+// ===== Histórico de recibos (fica no servidor) =====
+const RH = {list:null, erro:""};
+async function rhApi(body){
+  let r, j;
+  try{ r = await fetch("api-recibos.php",{method:"POST",headers:{"Content-Type":"application/json"},credentials:"same-origin",body:JSON.stringify(body)}); }catch(_){ throw new Error("Sem conexão com o servidor. O recibo não foi registrado."); }
+  if(r.status===404) throw new Error("Histórico de recibos ainda não instalado no servidor. Peça ao administrador para abrir atualizar.php.");
+  try{ j = await r.json(); }catch(_){ throw new Error("Resposta inválida do servidor."); }
+  if(!j.ok) throw new Error(j.erro||"Erro no servidor.");
+  RH.list = j.recibos||[]; RH.erro=""; return j;
+}
+function rhRender(){
+  const el=$("rhList"); if(!el) return;
+  if(RH.erro){ el.innerHTML='<p class="note" style="color:var(--bad)">'+escH(RH.erro)+'</p>'; return; }
+  if(!RH.list){ el.innerHTML='<p class="note">Carregando...</p>'; return; }
+  const q=($("rhBusca").value||"").trim().toLowerCase();
+  const list=RH.list.filter(x=>!q || String(x.nome).toLowerCase().includes(q) || String(x.no).toLowerCase().includes(q));
+  if(!list.length){ el.innerHTML='<p class="note">'+(q ? "Nenhum recibo com esse nome." : "Nenhum recibo gerado ainda.")+'</p>'; return; }
+  const SIT={aguardando:"aguardando envio", enviado:"enviado", cancelado:"cancelado"};
+  el.innerHTML = list.slice(0,100).map(x=>{
+    let info = "Gerado em "+fmtDH(x.criadoEm)+" por "+escH((x.criadoPor||{}).nome||"");
+    if(x.enviadoEm) info += '<span class="rh-info">Envio confirmado em '+fmtDH(x.enviadoEm)+' por '+escH((x.enviadoPor||{}).nome||"")+'</span>';
+    if(x.sit==="cancelado") info += '<span class="rh-info" style="color:var(--bad)">Cancelado em '+fmtDH(x.canceladoEm)+' por '+escH((x.canceladoPor||{}).nome||"")+'. Motivo: '+escH(x.motivo||"")+'</span>';
+    const B=(a,t,c)=>'<button type="button" class="'+(c||"")+'" data-rh="'+a+'" data-id="'+escH(x.id)+'">'+t+'</button>';
+    const btns = x.sit==="aguardando" ? B("confirmar","Confirmar envio")+B("apagar","Apagar","del")
+               : x.sit==="enviado" ? B("via","Baixar 2ª via","sec")+B("cancelar","Cancelar recibo","del")
+               : B("pdfcanc","Ver PDF (cancelado)","sec");
+    return '<div class="orc-item rh-item '+x.sit+'"><div><b>'+escH(x.nome)+'</b><span class="rh-sit '+x.sit+'">'+SIT[x.sit]+'</span><small>'+escH(x.no)+' · '+fmtD(x.data)+' · '+brl(x.valor)+'</small><span class="rh-info">'+info+'</span></div><div class="rh-btns">'+btns+'</div></div>';
+  }).join("") + (list.length>100 ? '<p class="note">Mostrando os 100 mais recentes. Use a busca para achar os outros.</p>' : "");
+}
+function rhCarregar(){ rhApi({acao:"listar"}).then(rhRender).catch(e=>{ RH.erro=e.message; rhRender(); }); }
+$("rhBusca").addEventListener("input", rhRender);
+document.addEventListener("click", async e=>{
+  const b=e.target.closest("[data-rh]"); if(!b) return;
+  const x=(RH.list||[]).find(r=>r.id===b.dataset.id); if(!x) return;
+  const a=b.dataset.rh;
+  if(a==="via" || a==="pdfcanc"){
+    if(!window.jspdf){ toast("O gerador de PDF não carregou. Recarregue a página.", true); return; }
+    buildRecibo(x, a==="via" ? "2ª VIA" : "CANCELADO").save("Recibo "+x.no+" "+(a==="via"?"2a via":"CANCELADO")+" - "+safeName(x.nome)+".pdf"); return;
+  }
+  let body=null, ok="";
+  if(a==="apagar"){
+    if(!confirm("Apagar o recibo "+x.no+" de "+x.nome+" ("+brl(x.valor)+")?\n\nUse só para recibo feito errado.")) return;
+    body={acao:"apagar", id:x.id}; ok="Recibo apagado.";
+  } else if(a==="confirmar"){
+    if(!confirm("Confirmar o envio do recibo "+x.no+" para "+x.nome+"?\n\nDepois de confirmar não será possível apagar nem alterar este recibo.")) return;
+    body={acao:"confirmar", id:x.id}; ok="Envio confirmado.";
+  } else if(a==="cancelar"){
+    const m=prompt("Cancelar o recibo "+x.no+" de "+x.nome+".\n\nEscreva o motivo do cancelamento:"); if(m===null) return;
+    if(m.trim().length<5){ toast("Escreva o motivo do cancelamento.", true); return; }
+    if(!confirm("Cancelar o recibo "+x.no+"?\n\nEle continua no histórico marcado como cancelado, com o motivo.")) return;
+    body={acao:"cancelar", id:x.id, motivo:m.trim()}; ok="Recibo cancelado.";
+  }
+  if(!body) return;
+  b.disabled=true;
+  try{ await rhApi(body); rhRender(); toast(ok); }catch(err){ b.disabled=false; toast(err.message, true); }
+});
 $("orcBusca").addEventListener("input", orcRender);
 document.addEventListener("click", e=>{ const b=e.target.closest("[data-orc]"); if(!b) return; const o=orcAll().find(x=>x.id===b.dataset.orc); if(o) recFrom(o); });
 ["recValor","recTotal"].forEach(id=>$(id).addEventListener("input", recCalc));
 $("recLimpar").addEventListener("click", ()=>{ REC_ORC=null; ["recNome","recDoc","recTel","recValor","recDesc","recEnd","recTotal"].forEach(id=>$(id).value=""); $("recData").value=todayISO(); recCalc(); });
-$("recPdf").addEventListener("click", ()=>{
+$("recPdf").addEventListener("click", async ()=>{
   if(!window.jspdf){ toast("O gerador de PDF não carregou. Recarregue a página.", true); return; }
   if(!$("recNome").value.trim()){ toast("Preencha o nome do cliente.", true); $("recNome").focus(); return; }
   const val = num($("recValor").value); if(!(val>0)){ toast("Digite o valor recebido.", true); $("recValor").focus(); return; }
   if(!$("recData").value) $("recData").value = todayISO();
-  const no = "R"+quoteNo();
-  buildRecibo(no).save("Recibo GelarBR - "+safeName($("recNome").value)+".pdf");
-  if(REC_ORC){ const list=orcAll(), o=list.find(x=>x.id===REC_ORC); if(o){ (o.recibos=o.recibos||[]).push({no, valor:val, data:$("recData").value, pag:$("recPag").value}); orcPut(list); } }
-  orcRender(); toast("Recibo gerado.");
+  const bt=$("recPdf"); if(bt.disabled) return; bt.disabled=true;
+  let r;
+  try{ r = (await rhApi({acao:"criar", recibo:recDados()})).recibo; }catch(err){ bt.disabled=false; toast(err.message, true); return; }
+  bt.disabled=false;
+  buildRecibo(r).save("Recibo "+r.no+" - "+safeName(r.nome)+".pdf");
+  if(REC_ORC){ const list=orcAll(), o=list.find(x=>x.id===REC_ORC); if(o){ (o.recibos=o.recibos||[]).push({no:r.no, valor:val, data:r.data, pag:r.pag}); orcPut(list); } }
+  orcRender(); rhRender(); toast("Recibo "+r.no+" gerado. Depois de enviar ao cliente, toque em Confirmar envio no histórico.");
 });
 $("recData").value = todayISO();
 
-function safeName(v){ return String(v||"cliente").replace(/[\\/:*?"<>|]+/g,"").slice(0,60); }
+function safeName(v){ return String(v||"cliente").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[ªº]/g,"").replace(/[\\/:*?"<>|]+/g,"").slice(0,60); }
 $("lPdf").addEventListener("click", ()=>{ if(!window.jspdf){ toast("O gerador de PDF não carregou. Recarregue a página.", true); return; } if(!$("lNome").value.trim()){ toast("Preencha o nome do cliente.", true); $("lNome").focus(); return; } buildLaudo().save("Laudo técnico - "+safeName($("lNome").value)+".pdf"); toast("Laudo gerado."); });
 $("wPdf").addEventListener("click", ()=>{ if(!window.jspdf){ toast("O gerador de PDF não carregou. Recarregue a página.", true); return; } if(!$("wNome").value.trim()){ toast("Preencha o nome do cliente.", true); $("wNome").focus(); return; } const falta=LD.lav.some(a=>lavPrice(a)<=0); if(falta){ toast("Digite o valor da lavagem dos aparelhos acima de 18 mil BTU.", true); return; } buildLav().save("Orçamento de lavagem e higienização - "+safeName($("wNome").value)+".pdf"); try{ const n=LD.lav.length; orcGuardar({tipo:"Lavagem e higienização de ar-condicionado", nome:$("wNome").value.trim(), tel:$("wTel").value.trim(), docu:"", end:[[$("wEnd").value,$("wNum").value].filter(Boolean).join(", "), $("wCidade").value].filter(Boolean).join(", "), total:lavCalc().tot, desc:n+(n>1?" aparelhos":" aparelho")}); }catch(_){} toast("Orçamento de lavagem gerado."); });
 $("rPdf").addEventListener("click", async ()=>{ await preloadRelFotos(); if(!window.jspdf){ toast("O gerador de PDF não carregou. Recarregue a página.", true); return; } if(!$("rNome").value.trim()){ toast("Preencha o nome do cliente.", true); $("rNome").focus(); return; } buildRelat().save("Relatório de manutenção - "+safeName($("rNome").value)+".pdf"); toast("Relatório gerado."); });
@@ -1786,7 +1875,7 @@ function setMode(m){
   document.body.classList.toggle("mode-contr", m==="contr");
   document.body.classList.toggle("mode-tec", m==="tec");
   document.body.classList.toggle("mode-rec", m==="rec");
-  if(m==="rec" && typeof orcRender==="function") orcRender();
+  if(m==="rec" && typeof orcRender==="function"){ orcRender(); if(typeof rhCarregar==="function") rhCarregar(); }
   if(m==="contr" && typeof ctApi==="function") ctApi({acao:"listar"}).catch(e=>ctMsg(e.message,true));
   document.querySelectorAll("#modeTabs button").forEach(b=>b.classList.toggle("on", b.dataset.mode===m));
   const area = AREA_OF[m] || "orc";
