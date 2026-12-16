@@ -91,7 +91,7 @@ body.mode-laudo .grid, body.mode-relat .grid, body.mode-laudo #mbar, body.mode-r
 </style></head><body><title>GelarBR Orçamento</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&family=Great+Vibes&display=swap">
 <style>
 /* Layout: faixa azul da marca no topo; entradas à esquerda, orçamento fixo à direita; empilha no celular */
 :root{
@@ -1672,28 +1672,49 @@ function buildRecibo(r, marca){
     doc.restoreGraphicsState && doc.restoreGraphicsState();
     doc.setTextColor(...C_TXT); doc.setFont("helvetica","normal");
   }
-  // valor em destaque
-  doc.setFillColor(232,240,250); doc.roundedRect(M, st.y, W-2*M, 20, 3, 3, "F");
-  doc.setFontSize(9); doc.setFont("helvetica","bold"); doc.setTextColor(...C_BLUE); doc.text("RECIBO DE PAGAMENTO", M+6, st.y+8.5);
-  doc.setFont("helvetica","normal"); doc.setTextColor(...C_MUT); doc.text("Pago em "+fmtD(data)+" · "+(r.pag||""), M+6, st.y+14);
-  doc.setFillColor(...C_BLUE); doc.roundedRect(W-M-80, st.y+3, 76, 14, 2, 2, "F"); doc.setTextColor(255); doc.setFont("helvetica","bold"); doc.setFontSize(9); doc.text("VALOR", W-M-75, st.y+11.6); doc.setFontSize(15); doc.text(brl(val), W-M-8, st.y+12, {align:"right"});
-  doc.setTextColor(...C_TXT); st.y += 30;
+  st.y += 4;
   const docu=r.docu||"", desc=r.desc||"", end=r.end||"", parcial = tot>val+0.005;
   const serv = (r.tipo==="Outro serviço" || !r.tipo) ? (desc||"serviço prestado") : r.tipo.replace(/^./,c=>c.toLowerCase()) + (desc ? " ("+desc+")" : "");
   pdfPara(st, "Recebemos de "+r.nome+(docu ? ", CPF/CNPJ "+docu+"," : "")+" a importância de "+brl(val)+" ("+valorExtenso(val)+"), referente a "+serv+(end ? ", realizado em "+end : "")+(parcial ? ", como pagamento parcial" : "")+".", {fs:12, gap:8});
   pdfKV(st, "Forma de pagamento", r.pag);
   pdfKV(st, "Data do pagamento", fmtD(data));
   if(tot>0){ pdfKV(st, "Valor total do serviço", brl(tot)); if(parcial) pdfKV(st, "Saldo restante", brl(tot-val)); }
-  if(marca==="CANCELADO"){ st.y += 4; pdfPara(st, "RECIBO CANCELADO em "+fmtDH(r.canceladoEm)+" por "+((r.canceladoPor||{}).nome||"")+". Motivo: "+(r.motivo||""), {fs:10.5, bold:true, color:[179,38,30], gap:3}); }
-  st.y += 8;
+  // valor em destaque, depois dos detalhes
+  st.y += 5; pdfEnsure(st, 28);
+  doc.setFillColor(232,240,250); doc.roundedRect(M, st.y, W-2*M, 22, 3, 3, "F");
+  doc.setFontSize(9); doc.setFont("helvetica","bold"); doc.setTextColor(...C_BLUE); doc.text("VALOR RECEBIDO", M+6, st.y+9);
+  doc.setFont("helvetica","normal"); doc.setTextColor(...C_MUT); doc.setFontSize(8.5);
+  doc.text(doc.splitTextToSize("("+valorExtenso(val)+")", W-2*M-96)[0], M+6, st.y+15);
+  doc.setFillColor(...C_BLUE); doc.roundedRect(W-M-80, st.y+4, 76, 14, 2, 2, "F"); doc.setTextColor(255); doc.setFont("helvetica","bold"); doc.setFontSize(9); doc.text("VALOR", W-M-75, st.y+12.6); doc.setFontSize(15); doc.text(brl(val), W-M-8, st.y+13, {align:"right"});
+  doc.setTextColor(...C_TXT); doc.setFont("helvetica","normal"); st.y += 28;
+  if(marca==="CANCELADO"){ st.y += 2; pdfPara(st, "RECIBO CANCELADO em "+fmtDH(r.canceladoEm)+" por "+((r.canceladoPor||{}).nome||"")+". Motivo: "+(r.motivo||""), {fs:10.5, bold:true, color:[179,38,30], gap:3}); }
+  st.y += 2;
   pdfPara(st, "Para clareza, firmamos o presente recibo.", {fs:11, gap:3});
   pdfPara(st, cid+", "+extenso(data)+".", {fs:11, gap:4});
-  st.y = Math.max(st.y + 26, 200); pdfEnsure(st, 24);
+  // assinatura automática da Gelar BR
+  st.y = Math.max(st.y + 30, 218); pdfEnsure(st, 40);
+  if(SIG.img){ try{ doc.addImage(SIG.img, "PNG", W/2-36, st.y-24, 72, 21.6); }catch(_){} }
   doc.setDrawColor(120); doc.line(W/2-48, st.y, W/2+48, st.y);
   doc.setFont("helvetica","bold"); doc.setFontSize(10.5); doc.setTextColor(...C_TXT); doc.text(EMP.razao, W/2, st.y+5.5, {align:"center"});
   doc.setFont("helvetica","normal"); doc.setFontSize(9.5); doc.setTextColor(...C_MUT); doc.text("CNPJ "+EMP.cnpj, W/2, st.y+10.5, {align:"center"});
+  doc.setFontSize(7.8); doc.text("Assinado eletronicamente pela Gelar BR em "+fmtDH(r.criadoEm||new Date().toISOString())+" · Recibo Nº "+r.no, W/2, st.y+16, {align:"center"});
   doc.setTextColor(...C_TXT);
   pdfFooter(st); return st.doc;
+}
+// Assinatura manuscrita (fonte cursiva) desenhada uma vez e reaproveitada nos PDFs
+const SIG = {img:null};
+async function assinaturaPronta(){
+  if(SIG.img) return;
+  try{ if(document.fonts && document.fonts.load) await Promise.race([document.fonts.load('120px "Great Vibes"'), new Promise(r=>setTimeout(r,2500))]); }catch(_){}
+  try{
+    const cv=document.createElement("canvas"); cv.width=1000; cv.height=300; const g=cv.getContext("2d");
+    const ok = document.fonts && document.fonts.check && document.fonts.check('120px "Great Vibes"');
+    g.translate(500,175); g.rotate(-0.06); g.fillStyle="#16305e"; g.textAlign="center"; g.textBaseline="middle";
+    g.font = ok ? '150px "Great Vibes"' : 'italic 120px "Times New Roman", serif';
+    g.fillText("Gelar BR", 0, 0);
+    g.lineWidth=5; g.strokeStyle="#16305e"; g.lineCap="round"; g.beginPath(); g.moveTo(-230,78); g.bezierCurveTo(-60,100,120,52,260,70); g.stroke();
+    SIG.img = cv.toDataURL("image/png");
+  }catch(_){}
 }
 function fmtDH(iso){ if(!iso) return ""; const d=new Date(iso); if(isNaN(d)) return String(iso); const p=n=>String(n).padStart(2,"0"); return p(d.getDate())+"/"+p(d.getMonth()+1)+"/"+d.getFullYear()+" às "+p(d.getHours())+":"+p(d.getMinutes()); }
 // ===== Histórico de recibos (fica no servidor) =====
@@ -1733,6 +1754,7 @@ document.addEventListener("click", async e=>{
   const a=b.dataset.rh;
   if(a==="via" || a==="pdfcanc"){
     if(!window.jspdf){ toast("O gerador de PDF não carregou. Recarregue a página.", true); return; }
+    await assinaturaPronta();
     buildRecibo(x, a==="via" ? "2ª VIA" : "CANCELADO").save("Recibo "+x.no+" "+(a==="via"?"2a via":"CANCELADO")+" - "+safeName(x.nome)+".pdf"); return;
   }
   let body=null, ok="";
@@ -1764,7 +1786,7 @@ $("recPdf").addEventListener("click", async ()=>{
   const bt=$("recPdf"); if(bt.disabled) return; bt.disabled=true;
   let r;
   try{ r = (await rhApi({acao:"criar", recibo:recDados()})).recibo; }catch(err){ bt.disabled=false; toast(err.message, true); return; }
-  bt.disabled=false;
+  bt.disabled=false; await assinaturaPronta();
   buildRecibo(r).save("Recibo "+r.no+" - "+safeName(r.nome)+".pdf");
   if(REC_ORC){ const list=orcAll(), o=list.find(x=>x.id===REC_ORC); if(o){ (o.recibos=o.recibos||[]).push({no:r.no, valor:val, data:r.data, pag:r.pag}); orcPut(list); } }
   orcRender(); rhRender(); toast("Recibo "+r.no+" gerado. Depois de enviar ao cliente, toque em Confirmar envio no histórico.");
