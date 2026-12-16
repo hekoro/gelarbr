@@ -1713,9 +1713,8 @@ async function assinaturaPronta(){
     g.font = ok ? '140px "Great Vibes"' : 'italic 110px "Times New Roman", serif';
     g.fillText("Rafael Santos", 0, 0);
     g.lineWidth=5; g.strokeStyle="#16305e"; g.lineCap="round"; g.beginPath(); g.moveTo(-330,80); g.bezierCurveTo(-100,104,150,52,360,70); g.stroke();
-    // três pontinhos discretos (∴) dentro do "S" de Santos
-    if(ok){ const x0=-g.measureText("Rafael Santos").width/2+g.measureText("Rafael ").width, cx=x0+0.43*g.measureText("S").width, cy=2;
-      [[0,-8],[-8,6],[8,6]].forEach(([dx,dy])=>{ g.beginPath(); g.arc(cx+dx,cy+dy,4.2,0,Math.PI*2); g.fill(); }); }
+    // três pontinhos discretos (∴) no fim da rubrica
+    g.fillStyle="#16305e"; [[392,52],[383,67],[401,67]].forEach(([x,y])=>{ g.beginPath(); g.arc(x,y,4.2,0,Math.PI*2); g.fill(); });
     SIG.img = cv.toDataURL("image/png");
   }catch(_){}
 }
