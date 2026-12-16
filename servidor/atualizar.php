@@ -6,7 +6,7 @@ header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
 const GL_REPO = 'https://raw.githubusercontent.com/hekoro/gelarbr/main/';
 $ARQ = [
-  'index.html'                   => ['app-base.html'],
+  'index.html'                   => ['app-base.html', 'app-cache.html'],
   'servidor/index.php'           => ['index.php', 'index-novo.php'],
   'servidor/auth.php'            => ['auth.php'],
   'servidor/login.php'           => ['login.php'],
