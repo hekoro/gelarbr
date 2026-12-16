@@ -32,13 +32,23 @@ if ($acao === 'criar') {
   if ($nome === '') $falha('Preencha o nome do cliente.');
   if (!($valor > 0) || $valor > 10000000) $falha('Valor inválido.');
   if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $data)) $data = date('Y-m-d');
+  // formas de pagamento (até 4): soma tem que bater com o valor recebido
+  $pags = [];
+  foreach ((is_array($d['pags'] ?? null) ? array_slice($d['pags'], 0, 4) : []) as $p) {
+    if (!is_array($p)) continue;
+    $fv = round((float)($p['valor'] ?? 0), 2); $ff = gl_txt($p['forma'] ?? '', 40);
+    if ($ff === '' || !($fv > 0)) $falha('Confira as formas de pagamento.');
+    $pags[] = ['forma' => $ff, 'valor' => $fv, 'parc' => max(1, min(24, (int)($p['parc'] ?? 1)))];
+  }
+  if (!$pags) $pags = [['forma' => gl_txt($d['pag'] ?? 'PIX', 40), 'valor' => $valor, 'parc' => 1]];
+  if (abs(array_sum(array_column($pags, 'valor')) - $valor) > 0.011) $falha('A soma das formas de pagamento não bate com o valor recebido.');
   $ano = date('Y');
   $n = (int)($db['seq'][$ano] ?? 0) + 1; $db['seq'][$ano] = $n;
   $r = [
     'id' => bin2hex(random_bytes(6)), 'no' => 'R' . $ano . '-' . str_pad((string)$n, 4, '0', STR_PAD_LEFT),
     'nome' => $nome, 'docu' => gl_txt($d['docu'] ?? '', 30), 'tel' => gl_txt($d['tel'] ?? '', 30),
     'valor' => $valor, 'total' => max(0, round((float)($d['total'] ?? 0), 2)), 'data' => $data,
-    'pag' => gl_txt($d['pag'] ?? '', 40), 'tipo' => gl_txt($d['tipo'] ?? '', 80), 'desc' => gl_txt($d['desc'] ?? '', 400),
+    'pag' => gl_txt($d['pag'] ?? '', 160), 'pags' => $pags, 'tipo' => gl_txt($d['tipo'] ?? '', 80), 'desc' => gl_txt($d['desc'] ?? '', 400),
     'end' => gl_txt($d['end'] ?? '', 200), 'cidade' => gl_txt($d['cidade'] ?? 'Jacareí/SP', 60),
     'sit' => 'aguardando', 'criadoEm' => $agora, 'criadoPor' => $quem,
   ];

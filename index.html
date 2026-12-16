@@ -66,6 +66,10 @@ body.mode-rec .grid, body.mode-rec #mbar{display:none !important}
 .orc-item b{white-space:nowrap}
 .orc-item button{flex:none;padding:10px 14px;border-radius:10px;border:0;background:var(--blue);color:#fff;font-weight:600;cursor:pointer;white-space:nowrap}
 .orc-item.done{opacity:.75}
+.rp-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px}
+.rp-row select{flex:1 1 170px;min-width:0}.rp-row input{flex:1 1 110px;min-width:0}.rp-row .rp-parc{flex:0 1 120px}
+.rp-row .rp-x{flex:none;width:40px;height:40px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--bad);font-size:1.2rem;cursor:pointer}
+.rp-hint{font-size:.85rem;color:var(--muted);margin:-2px 0 8px}.rp-hint.bad{color:var(--bad);font-weight:600}
 .rh-sit{display:inline-block;font-size:.72rem;font-weight:700;border-radius:999px;padding:1px 8px;margin-left:6px;vertical-align:middle}
 .rh-sit.aguardando{background:#fff0d6;color:#8a5200}.rh-sit.enviado{background:#e3f4ea;color:#1d7a4c}.rh-sit.cancelado{background:#fde4e2;color:#b3261e}
 .rh-item.cancelado b{text-decoration:line-through}
@@ -324,9 +328,10 @@ details[open] summary{margin-bottom:14px}
       <label>Telefone / WhatsApp<input id="recTel" type="text" inputmode="tel" autocomplete="off"></label>
       <label>Valor recebido (R$)<input id="recValor" type="number" inputmode="decimal" step="0.01" min="0" placeholder="0,00"></label>
       <label>Data do pagamento<input id="recData" type="date"></label>
-      <label>Forma de pagamento<select id="recPag">
-        <option>PIX</option><option>Dinheiro</option><option>Cartão de débito</option><option>Cartão de crédito</option><option>Transferência bancária</option>
-      </select></label>
+      <div class="lbl wide">Forma de pagamento
+        <div id="recPags"></div>
+        <button type="button" class="btn-add" id="recPagAdd">+ Pagou também de outra forma</button>
+      </div>
       <label class="wide">Serviço<select id="recTipo">
         <option>Instalação de ar-condicionado</option><option>Lavagem e higienização de ar-condicionado</option><option>Manutenção preventiva</option><option>Manutenção corretiva</option><option>Visita técnica</option><option>Outro serviço</option>
       </select></label>
@@ -1653,9 +1658,37 @@ function recCalc(){
   $("recTot").textContent = brl(v);
   $("recExt").textContent = v>0 ? "("+valorExtenso(v)+")" + (t>v+0.005 ? " · pagamento parcial, saldo de "+brl(t-v) : "") : "";
 }
+// ===== Formas de pagamento (pode dividir: ex. parte em dinheiro e parte no cartão em 3x) =====
+const PAG_FORMAS = ["PIX","Dinheiro","Cartão de débito","Cartão de crédito","Transferência bancária"];
+let RP = [{forma:"PIX", valor:"", parc:1}];
+const pagTxt = p => p.forma + (p.forma==="Cartão de crédito" && p.parc>1 ? " em "+p.parc+"x" : "");
+function rpResto(){ return Math.round((num($("recValor").value) - RP.slice(1).reduce((a,p)=>a+num(p.valor),0))*100)/100; }
+function rpLista(){ const tot=num($("recValor").value); return RP.map((p,i)=>({forma:p.forma, valor: RP.length===1 ? tot : (i===0 ? rpResto() : num(p.valor)), parc: p.forma==="Cartão de crédito" ? (+p.parc||1) : 1})); }
+function rpRender(){
+  const multi = RP.length>1, opts = f => PAG_FORMAS.map(x=>'<option'+(x===f?' selected':'')+'>'+x+'</option>').join("");
+  $("recPags").innerHTML = RP.map((p,i)=>'<div class="rp-row"><select data-rpf="'+i+'" aria-label="Forma de pagamento">'+opts(p.forma)+'</select>'+
+    (multi ? '<input type="'+(i===0?'text':'number')+'" inputmode="decimal" step="0.01" min="0" data-rpv="'+i+'" '+(i===0?'readonly tabindex="-1" style="background:var(--line)"':'placeholder="Valor (R$)"')+' value="'+(i===0? brl(rpResto()) : escH(p.valor))+'" aria-label="Valor">' : '')+
+    (p.forma==="Cartão de crédito" ? '<select class="rp-parc" data-rpp="'+i+'" aria-label="Parcelas">'+Array.from({length:12},(_,k)=>'<option value="'+(k+1)+'"'+((+p.parc||1)===k+1?' selected':'')+'>'+(k ? (k+1)+'x' : 'à vista')+'</option>').join("")+'</select>' : '')+
+    (i>0 ? '<button type="button" class="rp-x" data-rpx="'+i+'" aria-label="Remover">×</button>' : '')+'</div>').join("") +
+    (multi ? '<p class="rp-hint" id="rpHint"></p>' : '');
+  rpHint();
+}
+function rpHint(){
+  const h=$("rpHint"); if(RP.length>1){ const v0=$("recPags").querySelector('[data-rpv="0"]'); if(v0) v0.value=brl(rpResto()); }
+  if(!h) return; const r=rpResto();
+  h.className = "rp-hint"+(r<=0.005 ? " bad" : "");
+  h.textContent = r<=0.005 ? "A soma das outras formas passou do valor recebido." : RP[0].forma+" fica com "+brl(r)+" (o restante do valor recebido).";
+}
+$("recPags").addEventListener("change", e=>{ const t=e.target;
+  if(t.dataset.rpf!=null){ RP[+t.dataset.rpf].forma=t.value; rpRender(); }
+  if(t.dataset.rpp!=null){ RP[+t.dataset.rpp].parc=+t.value; } });
+$("recPags").addEventListener("input", e=>{ const t=e.target; if(t.dataset.rpv!=null && t.dataset.rpv!=="0"){ RP[+t.dataset.rpv].valor=t.value; rpHint(); } });
+$("recPags").addEventListener("click", e=>{ const b=e.target.closest("[data-rpx]"); if(b){ RP.splice(+b.dataset.rpx,1); rpRender(); } });
+$("recPagAdd").addEventListener("click", ()=>{ if(RP.length>=4){ toast("Até 4 formas de pagamento.", true); return; } const usadas=RP.map(p=>p.forma); RP.push({forma: PAG_FORMAS.find(f=>!usadas.includes(f))||"Dinheiro", valor:"", parc:1}); rpRender(); const ins=$("recPags").querySelectorAll('[data-rpv]'); if(ins.length) ins[ins.length-1].focus(); });
+$("recValor").addEventListener("input", rpHint);
 function recDados(){
   return { nome:$("recNome").value.trim(), docu:$("recDoc").value.trim(), tel:$("recTel").value.trim(), valor:num($("recValor").value), total:num($("recTotal").value),
-    data:$("recData").value||todayISO(), pag:$("recPag").value, tipo:$("recTipo").value, desc:$("recDesc").value.trim(), end:$("recEnd").value.trim(), cidade:$("recCidade").value.trim()||"Jacareí/SP" };
+    data:$("recData").value||todayISO(), pags:rpLista(), pag:rpLista().map(pagTxt).join(" + "), tipo:$("recTipo").value, desc:$("recDesc").value.trim(), end:$("recEnd").value.trim(), cidade:$("recCidade").value.trim()||"Jacareí/SP" };
 }
 // r = recibo guardado no servidor; marca = "2ª VIA" ou "CANCELADO" (opcional)
 function buildRecibo(r, marca){
@@ -1672,27 +1705,43 @@ function buildRecibo(r, marca){
     doc.restoreGraphicsState && doc.restoreGraphicsState();
     doc.setTextColor(...C_TXT); doc.setFont("helvetica","normal");
   }
-  st.y += 4;
+  st.y += 12;
   const docu=r.docu||"", desc=r.desc||"", end=r.end||"", parcial = tot>val+0.005;
   const serv = (r.tipo==="Outro serviço" || !r.tipo) ? (desc||"serviço prestado") : r.tipo.replace(/^./,c=>c.toLowerCase()) + (desc ? " ("+desc+")" : "");
-  pdfPara(st, "Recebemos de "+r.nome+(docu ? ", CPF/CNPJ "+docu+"," : "")+" a importância de "+brl(val)+" ("+valorExtenso(val)+"), referente a "+serv+(end ? ", realizado em "+end : "")+(parcial ? ", como pagamento parcial" : "")+".", {fs:12, gap:8});
-  pdfKV(st, "Forma de pagamento", r.pag);
+  pdfPara(st, "Recebemos de "+r.nome+(docu ? ", CPF/CNPJ "+docu+"," : "")+" a importância de "+brl(val)+" ("+valorExtenso(val)+"), referente a "+serv+(end ? ", realizado em "+end : "")+(parcial ? ", como pagamento parcial" : "")+".", {fs:12.5, gap:10});
   pdfKV(st, "Data do pagamento", fmtD(data));
   if(tot>0){ pdfKV(st, "Valor total do serviço", brl(tot)); if(parcial) pdfKV(st, "Saldo restante", brl(tot-val)); }
-  // valor em destaque, depois dos detalhes
-  st.y += 5; pdfEnsure(st, 28);
+  // quadro da forma de pagamento: todas as opções, marcadas as usadas, com valor e parcelas
+  const pags = (Array.isArray(r.pags) && r.pags.length) ? r.pags : [{forma:r.pag||"", valor:val, parc:1}];
+  const formas = PAG_FORMAS.concat(pags.map(p=>p.forma).filter(f=>f && !PAG_FORMAS.includes(f)));
+  st.y += 8; const bh = 12 + formas.length*6.6; pdfEnsure(st, bh+4);
+  doc.setDrawColor(205,214,228); doc.setLineWidth(0.3); doc.roundedRect(M, st.y, W-2*M, bh, 3, 3, "S");
+  doc.setFontSize(9); doc.setFont("helvetica","bold"); doc.setTextColor(...C_BLUE); doc.text("FORMA DE PAGAMENTO", M+6, st.y+7.5);
+  let fy = st.y + 14;
+  formas.forEach(f=>{
+    const usados = pags.filter(p=>p.forma===f), on = usados.length>0;
+    doc.setDrawColor(...(on ? C_BLUE : [170,178,190])); doc.setLineWidth(0.4); doc.rect(M+7, fy-3.4, 4, 4, on ? "S" : "S");
+    if(on){ doc.setFillColor(...C_BLUE); doc.rect(M+7.8, fy-2.6, 2.4, 2.4, "F"); }
+    doc.setFont("helvetica", on ? "bold" : "normal"); doc.setFontSize(10.5); doc.setTextColor(...(on ? C_TXT : [150,156,166])); doc.text(f, M+14, fy);
+    if(on){ const v = usados.reduce((a,p)=>a+(+p.valor||0),0), parc = Math.max(...usados.map(p=>+p.parc||1));
+      doc.setFont("helvetica","bold"); doc.setTextColor(...C_TXT); doc.text(brl(v), W-M-7, fy, {align:"right"});
+      if(f==="Cartão de crédito"){ doc.setFont("helvetica","normal"); doc.setFontSize(9.5); doc.setTextColor(...C_MUT); doc.text(parc>1 ? "em "+parc+"x de "+brl(v/parc) : "à vista", W-M-36, fy, {align:"right"}); } }
+    fy += 6.6;
+  });
+  doc.setLineWidth(0.2); doc.setTextColor(...C_TXT); doc.setFont("helvetica","normal"); st.y += bh;
+  // valor em destaque
+  st.y += 8; pdfEnsure(st, 28);
   doc.setFillColor(232,240,250); doc.roundedRect(M, st.y, W-2*M, 22, 3, 3, "F");
   doc.setFontSize(9); doc.setFont("helvetica","bold"); doc.setTextColor(...C_BLUE); doc.text("VALOR RECEBIDO", M+6, st.y+9);
   doc.setFont("helvetica","normal"); doc.setTextColor(...C_MUT); doc.setFontSize(8.5);
   doc.text(doc.splitTextToSize("("+valorExtenso(val)+")", W-2*M-96)[0], M+6, st.y+15);
   doc.setFillColor(...C_BLUE); doc.roundedRect(W-M-80, st.y+4, 76, 14, 2, 2, "F"); doc.setTextColor(255); doc.setFont("helvetica","bold"); doc.setFontSize(9); doc.text("VALOR", W-M-75, st.y+12.6); doc.setFontSize(15); doc.text(brl(val), W-M-8, st.y+13, {align:"right"});
-  doc.setTextColor(...C_TXT); doc.setFont("helvetica","normal"); st.y += 28;
-  if(marca==="CANCELADO"){ st.y += 2; pdfPara(st, "RECIBO CANCELADO em "+fmtDH(r.canceladoEm)+" por "+((r.canceladoPor||{}).nome||"")+". Motivo: "+(r.motivo||""), {fs:10.5, bold:true, color:[179,38,30], gap:3}); }
-  st.y += 2;
-  pdfPara(st, "Para clareza, firmamos o presente recibo.", {fs:11, gap:3});
-  pdfPara(st, cid+", "+extenso(data)+".", {fs:11, gap:4});
+  doc.setTextColor(...C_TXT); doc.setFont("helvetica","normal"); st.y += 30;
+  if(marca==="CANCELADO"){ pdfPara(st, "RECIBO CANCELADO em "+fmtDH(r.canceladoEm)+" por "+((r.canceladoPor||{}).nome||"")+". Motivo: "+(r.motivo||""), {fs:10.5, bold:true, color:[179,38,30], gap:4}); }
+  pdfPara(st, "Para clareza, firmamos o presente recibo.", {fs:11.5, gap:3});
+  pdfPara(st, cid+", "+extenso(data)+".", {fs:11.5, gap:4});
   // assinatura automática da Gelar BR
-  st.y = Math.max(st.y + 30, 218); pdfEnsure(st, 40);
+  st.y = Math.max(st.y + 32, 238); if(st.y + 22 > 278){ doc.addPage(); st.y = 50; }
   if(SIG.img){ try{ doc.addImage(SIG.img, "PNG", W/2-36, st.y-24, 72, 21.6); }catch(_){} }
   doc.setDrawColor(120); doc.line(W/2-48, st.y, W/2+48, st.y);
   doc.setFont("helvetica","bold"); doc.setFontSize(10.5); doc.setTextColor(...C_TXT); doc.text(EMP.razao, W/2, st.y+5.5, {align:"center"});
@@ -1779,12 +1828,14 @@ document.addEventListener("click", async e=>{
 $("orcBusca").addEventListener("input", orcRender);
 document.addEventListener("click", e=>{ const b=e.target.closest("[data-orc]"); if(!b) return; const o=orcAll().find(x=>x.id===b.dataset.orc); if(o) recFrom(o); });
 ["recValor","recTotal"].forEach(id=>$(id).addEventListener("input", recCalc));
-$("recLimpar").addEventListener("click", ()=>{ REC_ORC=null; ["recNome","recDoc","recTel","recValor","recDesc","recEnd","recTotal"].forEach(id=>$(id).value=""); $("recData").value=todayISO(); recCalc(); });
+$("recLimpar").addEventListener("click", ()=>{ REC_ORC=null; ["recNome","recDoc","recTel","recValor","recDesc","recEnd","recTotal"].forEach(id=>$(id).value=""); $("recData").value=todayISO(); RP=[{forma:"PIX", valor:"", parc:1}]; rpRender(); recCalc(); });
 $("recPdf").addEventListener("click", async ()=>{
   if(!window.jspdf){ toast("O gerador de PDF não carregou. Recarregue a página.", true); return; }
   if(!$("recNome").value.trim()){ toast("Preencha o nome do cliente.", true); $("recNome").focus(); return; }
   const val = num($("recValor").value); if(!(val>0)){ toast("Digite o valor recebido.", true); $("recValor").focus(); return; }
   if(!$("recData").value) $("recData").value = todayISO();
+  if(RP.length>1){ if(rpResto()<=0.005){ toast("A soma das formas de pagamento passou do valor recebido.", true); return; }
+    if(RP.slice(1).some(p=>!(num(p.valor)>0))){ toast("Digite o valor de cada forma de pagamento.", true); return; } }
   const bt=$("recPdf"); if(bt.disabled) return; bt.disabled=true;
   let r;
   try{ r = (await rhApi({acao:"criar", recibo:recDados()})).recibo; }catch(err){ bt.disabled=false; toast(err.message, true); return; }
@@ -1794,6 +1845,7 @@ $("recPdf").addEventListener("click", async ()=>{
   orcRender(); rhRender(); toast("Recibo "+r.no+" gerado. Depois de enviar ao cliente, toque em Confirmar envio no histórico.");
 });
 $("recData").value = todayISO();
+rpRender();
 
 function safeName(v){ return String(v||"cliente").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[ªº]/g,"").replace(/[\\/:*?"<>|]+/g,"").slice(0,60); }
 $("lPdf").addEventListener("click", ()=>{ if(!window.jspdf){ toast("O gerador de PDF não carregou. Recarregue a página.", true); return; } if(!$("lNome").value.trim()){ toast("Preencha o nome do cliente.", true); $("lNome").focus(); return; } buildLaudo().save("Laudo técnico - "+safeName($("lNome").value)+".pdf"); toast("Laudo gerado."); });
