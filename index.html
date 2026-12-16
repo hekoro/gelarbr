@@ -1696,7 +1696,7 @@ function buildRecibo(r, marca){
   if(SIG.img){ try{ doc.addImage(SIG.img, "PNG", W/2-36, st.y-24, 72, 21.6); }catch(_){} }
   doc.setDrawColor(120); doc.line(W/2-48, st.y, W/2+48, st.y);
   doc.setFont("helvetica","bold"); doc.setFontSize(11); doc.setTextColor(...C_TXT); doc.text("Rafael Santos", W/2, st.y+5.5, {align:"center"});
-  doc.setFont("helvetica","normal"); doc.setFontSize(9.5); doc.text(EMP.razao, W/2, st.y+10.5, {align:"center"});
+  doc.setFont("helvetica","bold"); doc.setFontSize(10); doc.setTextColor(...C_BLUE); doc.text("GELAR BR", W/2, st.y+10.5, {align:"center"}); doc.setFont("helvetica","normal"); doc.setFontSize(9.5);
   doc.setTextColor(...C_MUT); doc.text("CNPJ "+EMP.cnpj, W/2, st.y+15, {align:"center"});
   doc.setFontSize(7.8); doc.text("Assinado eletronicamente por Rafael Santos (Gelar BR) em "+fmtDH(r.criadoEm||new Date().toISOString())+" · Recibo Nº "+r.no, W/2, st.y+20.5, {align:"center"});
   doc.setTextColor(...C_TXT);
