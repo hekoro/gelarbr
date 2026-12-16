@@ -14,6 +14,15 @@ section h2{margin-bottom:14px}
 body.mode-tec .tec-only{display:block}
 body.mode-tec .grid, body.mode-tec #mbar{display:none !important}
 body.tec-link #modeTabs{display:none !important}
+.areas{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:18px}
+.areas button{padding:12px 8px;border-radius:12px;border:1.5px solid var(--line);background:var(--surface);color:var(--fg);font-weight:700;font-size:1rem;cursor:pointer;line-height:1.2;min-height:56px}
+.areas button small{display:block;font-weight:500;font-size:.72rem;color:var(--muted);margin-top:3px}
+.areas button.on{background:var(--navy);border-color:var(--navy);color:#fff}
+.areas button.on small{color:rgba(255,255,255,.8)}
+#modeTabs button[hidden]{display:none !important}
+#modeTabs.solo{display:none !important}
+body.tec-link #areaTabs{display:none !important}
+@media (max-width:420px){.areas button{font-size:.9rem;padding:10px 4px}.areas button small{display:none}}
 .tbtns{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0 4px}
 .tbtn{padding:15px 4px;border-radius:12px;border:1.5px solid var(--line);background:var(--surface);font-weight:700;font-size:1.02rem;color:var(--fg);cursor:pointer}
 .tbtn.on-ok{background:#1d7a4c;color:#fff;border-color:transparent}
@@ -228,7 +237,8 @@ details[open] summary{margin-bottom:14px}
 </div>
 
 <div class="inner">
-  <div class="tabs" id="modeTabs"><button type="button" data-mode="full" class="on">Orçamento detalhado</button><button type="button" data-mode="valor">Orçamento por aproximação</button><button type="button" data-mode="lav">Lavagem e higienização</button><button type="button" data-mode="laudo">Laudo técnico</button><button type="button" data-mode="contr">Contratos</button><button type="button" data-mode="relat">Relatório de manutenção</button><button type="button" data-mode="rec">Recibo</button></div>
+  <div class="areas" id="areaTabs"><button type="button" data-area="orc">Orçamentos<small>instalação e lavagem</small></button><button type="button" data-area="ctr">Contratos<small>contratos, relatórios e laudos</small></button><button type="button" data-area="adm">Administrativo<small>recibos e orçamentos gerados</small></button></div>
+  <div class="tabs" id="modeTabs"><button type="button" data-mode="full" class="on">Orçamento detalhado</button><button type="button" data-mode="valor">Orçamento por aproximação</button><button type="button" data-mode="lav">Lavagem e higienização</button><button type="button" data-mode="contr">Contratos</button><button type="button" data-mode="relat">Relatório de manutenção</button><button type="button" data-mode="laudo">Laudo técnico</button><button type="button" data-mode="rec">Recibo</button></div>
   
 <div class="doc-panel tec-only">
   <section>
@@ -1766,6 +1776,8 @@ $("ctLaudo").addEventListener("click", ()=>{ const c=ctRead(); if(!c.nome){ toas
 (function(){ const d=new Date(); const o=[]; for(let k=-6;k<=3;k++){ const x=new Date(d.getFullYear(), d.getMonth()+k, 1); o.push(MESES[x.getMonth()].replace(/^./,c=>c.toUpperCase())+"/"+x.getFullYear()); } $("ctData").value=todayISO(); $("ctData").addEventListener("change", e=>{ const v=e.target.value; if(!v) return; const [y,m]=v.split("-"); const t=MESES[+m-1].replace(/^./,c=>c.toUpperCase())+"/"+y; if(![...$("ctMes").options].some(op=>op.value===t)) $("ctMes").insertAdjacentHTML("afterbegin","<option>"+t+"</option>"); $("ctMes").value=t; }); $("ctMes").innerHTML=o.map((v,i)=>'<option'+(i===6?' selected':'')+'>'+v+'</option>').join(""); })();
 ctApi({acao:"listar"}).catch(()=>{});
 // Abas: completo x por valor
+const AREA_OF = {full:"orc", valor:"orc", lav:"orc", contr:"ctr", relat:"ctr", laudo:"ctr", rec:"adm"};
+const AREA_FIRST = {orc:"full", ctr:"contr", adm:"rec"};
 function setMode(m){
   document.body.classList.toggle("mode-valor", m==="valor");
   document.body.classList.toggle("mode-laudo", m==="laudo");
@@ -1777,11 +1789,20 @@ function setMode(m){
   if(m==="rec" && typeof orcRender==="function") orcRender();
   if(m==="contr" && typeof ctApi==="function") ctApi({acao:"listar"}).catch(e=>ctMsg(e.message,true));
   document.querySelectorAll("#modeTabs button").forEach(b=>b.classList.toggle("on", b.dataset.mode===m));
-  try{ localStorage.setItem("gelar-mode", m); }catch(_){}
+  const area = AREA_OF[m] || "orc";
+  document.querySelectorAll("#areaTabs button").forEach(b=>b.classList.toggle("on", b.dataset.area===area));
+  let shown = 0; document.querySelectorAll("#modeTabs button").forEach(b=>{ const vis = AREA_OF[b.dataset.mode]===area; b.hidden = !vis; if(vis) shown++; });
+  $("modeTabs").classList.toggle("solo", shown<2);
+  try{ localStorage.setItem("gelar-mode", m); if(AREA_OF[m]) localStorage.setItem("gelar-area-"+area, m); }catch(_){}
   if(m==="valor") $("valorTotal").value = $("finalPrice").value;
   calc();
 }
 document.querySelectorAll("#modeTabs button").forEach(b=>b.addEventListener("click", ()=>setMode(b.dataset.mode)));
+document.querySelectorAll("#areaTabs button").forEach(b=>b.addEventListener("click", ()=>{
+  const a = b.dataset.area; let m = null; try{ m = localStorage.getItem("gelar-area-"+a); }catch(_){}
+  if(!m || AREA_OF[m]!==a) m = AREA_FIRST[a];
+  setMode(m);
+}));
 $("valorTotal").addEventListener("input", e=>{ $("finalPrice").value = e.target.value; $("finalPrice").dispatchEvent(new Event("input",{bubbles:true})); });
 let _m = "full"; try{ _m = localStorage.getItem("gelar-mode") || "full"; }catch(_){}
 if(_m==="tec") _m="full";
