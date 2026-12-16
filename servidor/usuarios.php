@@ -63,7 +63,7 @@ label{display:block;font-size:.82rem;font-weight:600;margin:10px 0 4px}input,sel
 #mod .caixa{background:#fff;border-radius:14px;padding:18px;width:100%;max-width:420px}#mod h3{margin:0 0 4px}
 .acoes{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}.res{margin-top:12px;padding:10px;background:#e8f5ee;border-radius:8px;font-size:.92rem;display:none}.res code{font-size:1.05rem;font-weight:800}
 </style></head><body>
-<header><b>Usuários do GelarBR</b><a href="__HOME__">&larr; Voltar ao app</a></header>
+<header><b>Usuários do GelarBR</b><a href="migrar-portal.php">Trazer usuários do portal</a><a href="__HOME__">&larr; Voltar ao app</a></header>
 <main><div id="msg"></div><div id="lista"></div>
 <h2>Novo usuário</h2><div class="card"><div class="grade">
 <div><label for="nU">Usuário (para entrar)</label><input id="nU" autocapitalize="none" autocomplete="off"></div>

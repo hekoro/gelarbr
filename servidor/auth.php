@@ -25,6 +25,12 @@ function gl_hash($pw) {
 }
 function gl_check($pw, $stored) {
   $p = explode('$', (string)$stored);
+  // Senha trazida do portal Connect (scrypt N=16384 r=8 p=1, mesmo formato do Node). Vira PBKDF2 no 1º login.
+  if (count($p) === 3 && $p[0] === 'scrypt') {
+    if (strlen($p[1]) !== 32 || !preg_match('/^[a-f0-9]{64}$/', $p[2]) || !function_exists('sodium_crypto_pwhash_scryptsalsa208sha256')) return false;
+    try { $h = bin2hex(sodium_crypto_pwhash_scryptsalsa208sha256(32, (string)$pw, $p[1], 524288, 33554432)); } catch (Throwable $e) { return false; }
+    return hash_equals($p[2], $h);
+  }
   if (count($p) !== 5 || $p[0] !== 'pbkdf2') return false;
   $h = hash_pbkdf2($p[1], $pw, hex2bin($p[3]), (int)$p[2], 0);
   return hash_equals($p[4], $h);

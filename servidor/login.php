@@ -16,6 +16,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $un = strtolower(trim((string)($in['u'] ?? '')));
     $all = gl_users();
     if ($un !== '' && isset($all[$un]) && gl_check((string)($in['p'] ?? ''), $all[$un]['senha'])) {
+      if (strpos((string)$all[$un]['senha'], 'scrypt$') === 0) { $all[$un]['senha'] = gl_hash((string)$in['p']); gl_salvar_users($all); }
       session_regenerate_id(true); $_SESSION['u'] = $un; $_SESSION['sv'] = (int)($all[$un]['sv'] ?? 0);
       gl_json(['ok' => true, 'troca' => !empty($all[$un]['troca']), 'perfil' => $all[$un]['perfil']]);
     }

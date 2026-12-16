@@ -20,6 +20,7 @@ $ARQ = [
   'servidor/auth.php'            => ['auth.php'],
   'servidor/login.php'           => ['login.php'],
   'servidor/usuarios.php'        => ['usuarios.php'],
+  'servidor/migrar-portal.php'   => ['migrar-portal.php'],
   'servidor/api-contratos.php'   => ['api-contratos.php', 'api-novo.php'],
   'servidor/diag.php'            => ['diag.php'],
   'servidor/gelar-extra.js'      => ['gelar-extra.js'],
