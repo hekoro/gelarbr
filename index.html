@@ -1695,9 +1695,10 @@ function buildRecibo(r, marca){
   st.y = Math.max(st.y + 30, 218); pdfEnsure(st, 40);
   if(SIG.img){ try{ doc.addImage(SIG.img, "PNG", W/2-36, st.y-24, 72, 21.6); }catch(_){} }
   doc.setDrawColor(120); doc.line(W/2-48, st.y, W/2+48, st.y);
-  doc.setFont("helvetica","bold"); doc.setFontSize(10.5); doc.setTextColor(...C_TXT); doc.text(EMP.razao, W/2, st.y+5.5, {align:"center"});
-  doc.setFont("helvetica","normal"); doc.setFontSize(9.5); doc.setTextColor(...C_MUT); doc.text("CNPJ "+EMP.cnpj, W/2, st.y+10.5, {align:"center"});
-  doc.setFontSize(7.8); doc.text("Assinado eletronicamente pela Gelar BR em "+fmtDH(r.criadoEm||new Date().toISOString())+" · Recibo Nº "+r.no, W/2, st.y+16, {align:"center"});
+  doc.setFont("helvetica","bold"); doc.setFontSize(11); doc.setTextColor(...C_TXT); doc.text("Rafael Santos", W/2, st.y+5.5, {align:"center"});
+  doc.setFont("helvetica","normal"); doc.setFontSize(9.5); doc.text(EMP.razao, W/2, st.y+10.5, {align:"center"});
+  doc.setTextColor(...C_MUT); doc.text("CNPJ "+EMP.cnpj, W/2, st.y+15, {align:"center"});
+  doc.setFontSize(7.8); doc.text("Assinado eletronicamente por Rafael Santos (Gelar BR) em "+fmtDH(r.criadoEm||new Date().toISOString())+" · Recibo Nº "+r.no, W/2, st.y+20.5, {align:"center"});
   doc.setTextColor(...C_TXT);
   pdfFooter(st); return st.doc;
 }
@@ -1710,9 +1711,11 @@ async function assinaturaPronta(){
     const cv=document.createElement("canvas"); cv.width=1000; cv.height=300; const g=cv.getContext("2d");
     const ok = document.fonts && document.fonts.check && document.fonts.check('120px "Great Vibes"');
     g.translate(500,175); g.rotate(-0.06); g.fillStyle="#16305e"; g.textAlign="center"; g.textBaseline="middle";
-    g.font = ok ? '150px "Great Vibes"' : 'italic 120px "Times New Roman", serif';
-    g.fillText("Gelar BR", 0, 0);
-    g.lineWidth=5; g.strokeStyle="#16305e"; g.lineCap="round"; g.beginPath(); g.moveTo(-230,78); g.bezierCurveTo(-60,100,120,52,260,70); g.stroke();
+    g.font = ok ? '140px "Great Vibes"' : 'italic 110px "Times New Roman", serif';
+    g.fillText("Rafael Santos", 0, 0);
+    g.lineWidth=5; g.strokeStyle="#16305e"; g.lineCap="round"; g.beginPath(); g.moveTo(-330,80); g.bezierCurveTo(-100,104,150,52,360,70); g.stroke();
+    // três pontinhos discretos (∴) no fim da rubrica
+    g.fillStyle="#16305e"; [[392,52],[383,67],[401,67]].forEach(([x,y])=>{ g.beginPath(); g.arc(x,y,4.2,0,Math.PI*2); g.fill(); });
     SIG.img = cv.toDataURL("image/png");
   }catch(_){}
 }
