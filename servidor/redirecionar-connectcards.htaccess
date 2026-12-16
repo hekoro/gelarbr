@@ -1,0 +1,7 @@
+# Coloque este conteúdo como .htaccess na pasta antiga /portal.connectcards.com.br/gelar
+# (guarde antes o .htaccess atual como .htaccess.antes-dominio).
+# Leva qualquer endereço antigo para o domínio da Gelar, mantendo o caminho e o ?tecnico.
+# Ex.: connectcards.com.br/gelar/?tecnico -> grupogelarbr.com.br/app/?tecnico
+Options -Indexes
+RewriteEngine On
+RewriteRule ^(.*)$ https://grupogelarbr.com.br/app/$1 [R=301,L,NE]
