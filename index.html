@@ -1776,7 +1776,7 @@ $("ctLaudo").addEventListener("click", ()=>{ const c=ctRead(); if(!c.nome){ toas
 (function(){ const d=new Date(); const o=[]; for(let k=-6;k<=3;k++){ const x=new Date(d.getFullYear(), d.getMonth()+k, 1); o.push(MESES[x.getMonth()].replace(/^./,c=>c.toUpperCase())+"/"+x.getFullYear()); } $("ctData").value=todayISO(); $("ctData").addEventListener("change", e=>{ const v=e.target.value; if(!v) return; const [y,m]=v.split("-"); const t=MESES[+m-1].replace(/^./,c=>c.toUpperCase())+"/"+y; if(![...$("ctMes").options].some(op=>op.value===t)) $("ctMes").insertAdjacentHTML("afterbegin","<option>"+t+"</option>"); $("ctMes").value=t; }); $("ctMes").innerHTML=o.map((v,i)=>'<option'+(i===6?' selected':'')+'>'+v+'</option>').join(""); })();
 ctApi({acao:"listar"}).catch(()=>{});
 // Abas: completo x por valor
-const AREA_OF = {full:"orc", valor:"orc", lav:"orc", contr:"ctr", relat:"ctr", laudo:"ctr", rec:"adm"};
+const AREA_OF = {full:"orc", valor:"orc", lav:"orc", tec:"orc", contr:"ctr", relat:"ctr", laudo:"ctr", rec:"adm"};
 const AREA_FIRST = {orc:"full", ctr:"contr", adm:"rec"};
 function setMode(m){
   document.body.classList.toggle("mode-valor", m==="valor");
@@ -1791,7 +1791,7 @@ function setMode(m){
   document.querySelectorAll("#modeTabs button").forEach(b=>b.classList.toggle("on", b.dataset.mode===m));
   const area = AREA_OF[m] || "orc";
   document.querySelectorAll("#areaTabs button").forEach(b=>b.classList.toggle("on", b.dataset.area===area));
-  let shown = 0; document.querySelectorAll("#modeTabs button").forEach(b=>{ const vis = AREA_OF[b.dataset.mode]===area; b.hidden = !vis; if(vis) shown++; });
+  let shown = 0; document.querySelectorAll("#modeTabs button").forEach(b=>{ const vis = !b.dataset.mode || AREA_OF[b.dataset.mode]===area; b.hidden = !vis; if(vis) shown++; });
   $("modeTabs").classList.toggle("solo", shown<2);
   try{ localStorage.setItem("gelar-mode", m); if(AREA_OF[m]) localStorage.setItem("gelar-area-"+area, m); }catch(_){}
   if(m==="valor") $("valorTotal").value = $("finalPrice").value;
