@@ -47,6 +47,17 @@ body.mode-contr .grid, body.mode-contr #mbar{display:none !important}
 .ct-item small{display:block;color:var(--muted)}
 .ct-item button{padding:8px 14px;border-radius:10px;border:0;background:var(--blue);color:#fff;font-weight:600;cursor:pointer}
 body.mode-lav .lav-only{display:block}
+.rec-only{display:none}
+body.mode-rec .rec-only{display:block}
+body.mode-rec .grid, body.mode-rec #mbar{display:none !important}
+.rec-ext{margin:-4px 0 12px;color:var(--muted);font-size:.9rem}
+.orc-item{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;border:1px solid var(--line);border-radius:12px;padding:12px;margin:8px 0;background:var(--surface)}
+.orc-item > div{flex:1 1 180px;min-width:0;overflow-wrap:anywhere}
+.orc-item small{display:block;color:var(--muted)}
+.orc-item b{white-space:nowrap}
+.orc-item button{flex:none;padding:10px 14px;border-radius:10px;border:0;background:var(--blue);color:#fff;font-weight:600;cursor:pointer;white-space:nowrap}
+.orc-item.done{opacity:.75}
+.orc-tag{display:inline-block;font-size:.72rem;font-weight:600;color:var(--ok);border:1px solid currentColor;border-radius:999px;padding:0 6px;margin-left:4px}
 body.mode-lav .grid, body.mode-lav #mbar{display:none !important}
 .lav-total{display:flex;justify-content:space-between;align-items:center;background:var(--navy);color:#fff;border-radius:12px;padding:14px 16px;margin:12px 0;font-weight:700;font-size:1.2rem}
 body.mode-laudo .laudo-only, body.mode-relat .relat-only{display:block}
@@ -217,7 +228,7 @@ details[open] summary{margin-bottom:14px}
 </div>
 
 <div class="inner">
-  <div class="tabs" id="modeTabs"><button type="button" data-mode="full" class="on">Orçamento detalhado</button><button type="button" data-mode="valor">Orçamento por aproximação</button><button type="button" data-mode="lav">Lavagem e higienização</button><button type="button" data-mode="laudo">Laudo técnico</button><button type="button" data-mode="contr">Contratos</button><button type="button" data-mode="relat">Relatório de manutenção</button></div>
+  <div class="tabs" id="modeTabs"><button type="button" data-mode="full" class="on">Orçamento detalhado</button><button type="button" data-mode="valor">Orçamento por aproximação</button><button type="button" data-mode="lav">Lavagem e higienização</button><button type="button" data-mode="laudo">Laudo técnico</button><button type="button" data-mode="contr">Contratos</button><button type="button" data-mode="relat">Relatório de manutenção</button><button type="button" data-mode="rec">Recibo</button></div>
   
 <div class="doc-panel tec-only">
   <section>
@@ -280,6 +291,38 @@ details[open] summary{margin-bottom:14px}
       <button type="button" class="ap-del" id="ctDel">Excluir contrato</button>
     </div>
   </section>
+</div>
+<div class="doc-panel rec-only">
+  <section>
+    <h2>Orçamentos gerados</h2>
+    <p class="note" style="margin-top:0">Cada orçamento em PDF fica guardado neste aparelho. Toque em "Fazer recibo" para puxar os dados do cliente.</p>
+    <input id="orcBusca" type="search" placeholder="Buscar por nome do cliente" autocomplete="off">
+    <div id="orcList"></div>
+  </section>
+  <section>
+    <h2>Recibo de pagamento</h2>
+    <div class="fields">
+      <label class="wide">Nome do cliente<input id="recNome" type="text" autocomplete="off" placeholder="Nome de quem pagou"></label>
+      <label>CPF / CNPJ<input id="recDoc" type="text" autocomplete="off"></label>
+      <label>Telefone / WhatsApp<input id="recTel" type="text" inputmode="tel" autocomplete="off"></label>
+      <label>Valor recebido (R$)<input id="recValor" type="number" inputmode="decimal" step="0.01" min="0" placeholder="0,00"></label>
+      <label>Data do pagamento<input id="recData" type="date"></label>
+      <label>Forma de pagamento<select id="recPag">
+        <option>PIX</option><option>Dinheiro</option><option>Cartão de débito</option><option>Cartão de crédito</option><option>Transferência bancária</option>
+      </select></label>
+      <label class="wide">Serviço<select id="recTipo">
+        <option>Instalação de ar-condicionado</option><option>Lavagem e higienização de ar-condicionado</option><option>Manutenção preventiva</option><option>Manutenção corretiva</option><option>Visita técnica</option><option>Outro serviço</option>
+      </select></label>
+      <label class="wide">Detalhes do serviço (opcional)<textarea id="recDesc" rows="2" placeholder="Ex.: split 12.000 BTU, 4 m de tubulação"></textarea></label>
+      <label class="wide">Endereço do serviço (opcional)<input id="recEnd" type="text" autocomplete="off"></label>
+      <label>Valor total do serviço (opcional)<input id="recTotal" type="number" inputmode="decimal" step="0.01" min="0" placeholder="para pagamento parcial"></label>
+      <label>Cidade do recibo<input id="recCidade" type="text" value="Jacareí/SP"></label>
+    </div>
+  </section>
+  <div class="lav-total"><span>Valor do recibo</span><span id="recTot">R$ 0,00</span></div>
+  <p class="rec-ext" id="recExt"></p>
+  <button type="button" class="btn-pdf" id="recPdf">Gerar PDF do recibo</button>
+  <button type="button" class="btn-add" id="recLimpar" style="margin-top:10px">Limpar para um recibo novo</button>
 </div>
 <div class="doc-panel lav-only">
   <section>
@@ -1190,6 +1233,7 @@ $("pdf").addEventListener("click", async ()=>{
   const c = client();
   if(!c.name){ toast("Preencha o nome do cliente antes de exportar o PDF.", true); $("cliName").focus(); return; }
   const doc = buildPdf();
+  try{ orcGuardar({tipo:"Instalação de ar-condicionado", nome:c.name, tel:c.phone, docu:c.doc, end:[c.addr, c.city].filter(Boolean).join(", "), total:Q.finalP, desc:serviceLine(Q).replace(/\.$/,"").replace(/^Instalação de ar-condicionado /,"")}); }catch(_){}
   const safe = c.name.replace(/[\\/:*?"<>|]+/g,"").slice(0,60);
   const filename = `Orçamento ${cfg.name||"GelarBR"} - ${safe}.pdf`;
   if(!inArtifact){ doc.save(filename); toast("PDF exportado. Envie para o cliente."); return; }
@@ -1532,9 +1576,105 @@ function buildLav(){
   pdfEnsure(st,22); const cw=178/2; [["Gelar BR", "Responsável"],[$("wNome").value||" ","De acordo"]].forEach(([n,t],i)=>{ const x=M+i*cw; doc.setDrawColor(120); doc.line(x+8, st.y+8, x+cw-8, st.y+8); doc.setFontSize(9.5); doc.setFont("helvetica","bold"); doc.text(n, x+cw/2, st.y+13, {align:"center"}); doc.setFont("helvetica","normal"); doc.setTextColor(...C_MUT); doc.text(t, x+cw/2, st.y+17.5, {align:"center"}); doc.setTextColor(...C_TXT); });
   pdfFooter(st); return st.doc;
 }
+// ===== Orçamentos guardados e recibo =====
+const OKEY = "gelar-orcamentos-v1";
+function orcAll(){ try{ return JSON.parse(localStorage.getItem(OKEY)||"[]"); }catch(_){ return []; } }
+function orcPut(list){ try{ localStorage.setItem(OKEY, JSON.stringify(list.slice(0,300))); }catch(_){} }
+function orcGuardar(o){
+  if(!o.nome) return;
+  const list = orcAll(), id = "O"+Date.now();
+  // mesmo cliente, mesmo serviço e mesmo valor no mesmo dia: atualiza em vez de duplicar
+  const k = list.findIndex(x => x.nome===o.nome && x.tipo===o.tipo && Math.abs((x.total||0)-(o.total||0))<0.01 && x.data===todayISO());
+  const rec = Object.assign({id, no:quoteNo(), data:todayISO(), recibos:[]}, k>=0 ? {id:list[k].id, no:list[k].no, recibos:list[k].recibos||[]} : {}, o);
+  if(k>=0) list.splice(k,1);
+  list.unshift(rec); orcPut(list);
+}
+function orcRender(){
+  const q = ($("orcBusca").value||"").trim().toLowerCase();
+  const list = orcAll().filter(x => !q || String(x.nome).toLowerCase().includes(q));
+  if(!list.length){ $("orcList").innerHTML = '<p class="note">'+(q ? "Nenhum orçamento com esse nome." : "Nenhum orçamento gerado neste aparelho ainda. Eles aparecem aqui assim que você exporta um PDF de orçamento.")+'</p>'; return; }
+  $("orcList").innerHTML = list.slice(0,60).map(x => {
+    const pago = (x.recibos||[]).reduce((a,r)=>a+(+r.valor||0),0);
+    const tag = pago>0 ? '<span class="orc-tag">'+(pago+0.005>=x.total ? "pago" : "pago "+brl(pago))+'</span>' : "";
+    return '<div class="orc-item'+(pago+0.005>=x.total && pago>0 ? " done":"")+'"><div><b>'+escH(x.nome)+'</b>'+tag+'<small>'+fmtD(x.data)+' · '+escH(x.tipo.replace(" de ar-condicionado",""))+' · '+brl(x.total)+'</small></div><button type="button" data-orc="'+escH(x.id)+'">Fazer recibo</button></div>';
+  }).join("") + (list.length>60 ? '<p class="note">Mostrando os 60 mais recentes. Use a busca para achar os outros.</p>' : "");
+}
+let REC_ORC = null;
+function recFrom(o){
+  REC_ORC = o.id;
+  const pago = (o.recibos||[]).reduce((a,r)=>a+(+r.valor||0),0);
+  $("recNome").value = o.nome||""; $("recDoc").value = o.docu||""; $("recTel").value = o.tel||"";
+  $("recTipo").value = o.tipo; if($("recTipo").value!==o.tipo) $("recTipo").value = "Outro serviço";
+  $("recDesc").value = o.desc||""; $("recEnd").value = o.end||"";
+  $("recTotal").value = o.total ? (+o.total).toFixed(2) : "";
+  $("recValor").value = o.total ? Math.max(0, o.total - pago).toFixed(2) : "";
+  if(!$("recData").value) $("recData").value = todayISO();
+  recCalc(); $("recNome").closest("section").scrollIntoView({behavior:"smooth", block:"start"});
+  toast(pago>0 ? "Dados puxados. Já foi recebido "+brl(pago)+"; o valor sugerido é o saldo." : "Dados do orçamento puxados para o recibo.");
+}
+function valorExtenso(v){
+  const U = ["","um","dois","três","quatro","cinco","seis","sete","oito","nove","dez","onze","doze","treze","quatorze","quinze","dezesseis","dezessete","dezoito","dezenove"];
+  const D = ["","","vinte","trinta","quarenta","cinquenta","sessenta","setenta","oitenta","noventa"];
+  const C = ["","cento","duzentos","trezentos","quatrocentos","quinhentos","seiscentos","setecentos","oitocentos","novecentos"];
+  const ate999 = n => { if(n===0) return ""; if(n===100) return "cem"; const c=Math.floor(n/100), r=n%100, p=[]; if(c) p.push(C[c]); if(r){ if(r<20) p.push(U[r]); else { const d=Math.floor(r/10), u=r%10; p.push(u ? D[d]+" e "+U[u] : D[d]); } } return p.join(" e "); };
+  const inteiro = n => { if(n===0) return "zero"; const mi=Math.floor(n/1e6), mil=Math.floor((n%1e6)/1000), r=n%1000, p=[];
+    if(mi) p.push(mi===1 ? "um milhão" : ate999(mi)+" milhões"); if(mil) p.push(mil===1 ? "mil" : ate999(mil)+" mil"); if(r) p.push(ate999(r));
+    if(p.length===1) return p[0]; const last=p.pop(), ref=r?r:mil; return p.join(" ") + ((ref<100 || ref%100===0) ? " e " : " ") + last; };
+  const cents=Math.round(v*100), re=Math.floor(cents/100), ce=cents%100, parts=[];
+  if(re) parts.push(inteiro(re)+(re>=1e6 && re%1e6===0 ? " de" : "")+" "+(re===1 ? "real" : "reais"));
+  if(ce) parts.push(inteiro(ce)+" "+(ce===1 ? "centavo" : "centavos"));
+  return parts.length ? parts.join(" e ") : "zero reais";
+}
+function recCalc(){
+  const v = num($("recValor").value), t = num($("recTotal").value);
+  $("recTot").textContent = brl(v);
+  $("recExt").textContent = v>0 ? "("+valorExtenso(v)+")" + (t>v+0.005 ? " · pagamento parcial, saldo de "+brl(t-v) : "") : "";
+}
+function buildRecibo(no){
+  const st=pdfNew(); pdfHeader(st, "RECIBO DE PAGAMENTO", "Nº "+no);
+  const {doc,W,M}=st; const val=num($("recValor").value), tot=num($("recTotal").value), data=$("recData").value||todayISO();
+  const cid=($("recCidade").value||"Jacareí/SP").replace("/"," - ");
+  // valor em destaque
+  doc.setFillColor(232,240,250); doc.roundedRect(M, st.y, W-2*M, 20, 3, 3, "F");
+  doc.setFontSize(9); doc.setFont("helvetica","bold"); doc.setTextColor(...C_BLUE); doc.text("RECIBO DE PAGAMENTO", M+6, st.y+8.5);
+  doc.setFont("helvetica","normal"); doc.setTextColor(...C_MUT); doc.text("Pago em "+fmtD(data)+" · "+$("recPag").value, M+6, st.y+14);
+  doc.setFillColor(...C_BLUE); doc.roundedRect(W-M-80, st.y+3, 76, 14, 2, 2, "F"); doc.setTextColor(255); doc.setFont("helvetica","bold"); doc.setFontSize(9); doc.text("VALOR", W-M-75, st.y+11.6); doc.setFontSize(15); doc.text(brl(val), W-M-8, st.y+12, {align:"right"});
+  doc.setTextColor(...C_TXT); st.y += 30;
+  const docu=$("recDoc").value.trim(), desc=$("recDesc").value.trim(), end=$("recEnd").value.trim(), parcial = tot>val+0.005;
+  const serv = $("recTipo").value==="Outro serviço" ? (desc||"serviço prestado") : $("recTipo").value.replace(/^./,c=>c.toLowerCase()) + (desc ? " ("+desc+")" : "");
+  pdfPara(st, "Recebemos de "+$("recNome").value.trim()+(docu ? ", CPF/CNPJ "+docu+"," : "")+" a importância de "+brl(val)+" ("+valorExtenso(val)+"), referente a "+serv+(end ? ", realizado em "+end : "")+(parcial ? ", como pagamento parcial" : "")+".", {fs:12, gap:8});
+  pdfKV(st, "Forma de pagamento", $("recPag").value);
+  pdfKV(st, "Data do pagamento", fmtD(data));
+  if(tot>0){ pdfKV(st, "Valor total do serviço", brl(tot)); if(parcial) pdfKV(st, "Saldo restante", brl(tot-val)); }
+  st.y += 8;
+  pdfPara(st, "Para clareza, firmamos o presente recibo.", {fs:11, gap:3});
+  pdfPara(st, cid+", "+extenso(data)+".", {fs:11, gap:4});
+  st.y = Math.max(st.y + 26, 200); pdfEnsure(st, 24);
+  doc.setDrawColor(120); doc.line(W/2-48, st.y, W/2+48, st.y);
+  doc.setFont("helvetica","bold"); doc.setFontSize(10.5); doc.setTextColor(...C_TXT); doc.text(EMP.razao, W/2, st.y+5.5, {align:"center"});
+  doc.setFont("helvetica","normal"); doc.setFontSize(9.5); doc.setTextColor(...C_MUT); doc.text("CNPJ "+EMP.cnpj, W/2, st.y+10.5, {align:"center"});
+  doc.setTextColor(...C_TXT);
+  pdfFooter(st); return st.doc;
+}
+$("orcBusca").addEventListener("input", orcRender);
+document.addEventListener("click", e=>{ const b=e.target.closest("[data-orc]"); if(!b) return; const o=orcAll().find(x=>x.id===b.dataset.orc); if(o) recFrom(o); });
+["recValor","recTotal"].forEach(id=>$(id).addEventListener("input", recCalc));
+$("recLimpar").addEventListener("click", ()=>{ REC_ORC=null; ["recNome","recDoc","recTel","recValor","recDesc","recEnd","recTotal"].forEach(id=>$(id).value=""); $("recData").value=todayISO(); recCalc(); });
+$("recPdf").addEventListener("click", ()=>{
+  if(!window.jspdf){ toast("O gerador de PDF não carregou. Recarregue a página.", true); return; }
+  if(!$("recNome").value.trim()){ toast("Preencha o nome do cliente.", true); $("recNome").focus(); return; }
+  const val = num($("recValor").value); if(!(val>0)){ toast("Digite o valor recebido.", true); $("recValor").focus(); return; }
+  if(!$("recData").value) $("recData").value = todayISO();
+  const no = "R"+quoteNo();
+  buildRecibo(no).save("Recibo GelarBR - "+safeName($("recNome").value)+".pdf");
+  if(REC_ORC){ const list=orcAll(), o=list.find(x=>x.id===REC_ORC); if(o){ (o.recibos=o.recibos||[]).push({no, valor:val, data:$("recData").value, pag:$("recPag").value}); orcPut(list); } }
+  orcRender(); toast("Recibo gerado.");
+});
+$("recData").value = todayISO();
+
 function safeName(v){ return String(v||"cliente").replace(/[\\/:*?"<>|]+/g,"").slice(0,60); }
 $("lPdf").addEventListener("click", ()=>{ if(!window.jspdf){ toast("O gerador de PDF não carregou. Recarregue a página.", true); return; } if(!$("lNome").value.trim()){ toast("Preencha o nome do cliente.", true); $("lNome").focus(); return; } buildLaudo().save("Laudo técnico - "+safeName($("lNome").value)+".pdf"); toast("Laudo gerado."); });
-$("wPdf").addEventListener("click", ()=>{ if(!window.jspdf){ toast("O gerador de PDF não carregou. Recarregue a página.", true); return; } if(!$("wNome").value.trim()){ toast("Preencha o nome do cliente.", true); $("wNome").focus(); return; } const falta=LD.lav.some(a=>lavPrice(a)<=0); if(falta){ toast("Digite o valor da lavagem dos aparelhos acima de 18 mil BTU.", true); return; } buildLav().save("Orçamento de lavagem e higienização - "+safeName($("wNome").value)+".pdf"); toast("Orçamento de lavagem gerado."); });
+$("wPdf").addEventListener("click", ()=>{ if(!window.jspdf){ toast("O gerador de PDF não carregou. Recarregue a página.", true); return; } if(!$("wNome").value.trim()){ toast("Preencha o nome do cliente.", true); $("wNome").focus(); return; } const falta=LD.lav.some(a=>lavPrice(a)<=0); if(falta){ toast("Digite o valor da lavagem dos aparelhos acima de 18 mil BTU.", true); return; } buildLav().save("Orçamento de lavagem e higienização - "+safeName($("wNome").value)+".pdf"); try{ const n=LD.lav.length; orcGuardar({tipo:"Lavagem e higienização de ar-condicionado", nome:$("wNome").value.trim(), tel:$("wTel").value.trim(), docu:"", end:[[$("wEnd").value,$("wNum").value].filter(Boolean).join(", "), $("wCidade").value].filter(Boolean).join(", "), total:lavCalc().tot, desc:n+(n>1?" aparelhos":" aparelho")}); }catch(_){} toast("Orçamento de lavagem gerado."); });
 $("rPdf").addEventListener("click", async ()=>{ await preloadRelFotos(); if(!window.jspdf){ toast("O gerador de PDF não carregou. Recarregue a página.", true); return; } if(!$("rNome").value.trim()){ toast("Preencha o nome do cliente.", true); $("rNome").focus(); return; } buildRelat().save("Relatório de manutenção - "+safeName($("rNome").value)+".pdf"); toast("Relatório gerado."); });
 ldInit();
 
@@ -1633,6 +1773,8 @@ function setMode(m){
   document.body.classList.toggle("mode-lav", m==="lav");
   document.body.classList.toggle("mode-contr", m==="contr");
   document.body.classList.toggle("mode-tec", m==="tec");
+  document.body.classList.toggle("mode-rec", m==="rec");
+  if(m==="rec" && typeof orcRender==="function") orcRender();
   if(m==="contr" && typeof ctApi==="function") ctApi({acao:"listar"}).catch(e=>ctMsg(e.message,true));
   document.querySelectorAll("#modeTabs button").forEach(b=>b.classList.toggle("on", b.dataset.mode===m));
   try{ localStorage.setItem("gelar-mode", m); }catch(_){}
