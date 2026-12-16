@@ -27,10 +27,11 @@ function gl_candidatos() {
     $senhaOk = is_array($s) && ($s['alg'] ?? '') === 'scrypt' && strlen((string)($s['salt'] ?? '')) === 32 && preg_match('/^[a-f0-9]{64}$/', (string)($s['hash'] ?? '')) && empty($x['precisaTrocar']);
     $sit = 'pode'; $obs = '';
     if (!preg_match('/^[a-z0-9._-]{3,30}$/', $login)) { $sit = 'nao'; $obs = 'login do portal fora do padrão; crie pelo painel de Usuários'; }
+    elseif (isset($locais[$login]) && !empty($locais[$login]['troca']) && $senhaOk) { $sit = 'senha'; $perfil = $locais[$login]['perfil']; $obs = 'já existe no GelarBR, mas ainda sem senha própria: passa a entrar com a senha do portal'; }
     elseif (isset($locais[$login])) { $sit = 'ja'; $obs = 'já existe no GelarBR (continua com a senha do GelarBR)'; }
     elseif (!$senhaOk) { $sit = 'nao'; $obs = 'sem senha definitiva no portal; crie pelo painel de Usuários'; }
     else { $dup = array_search(mb_strtolower($nome), $nomesLocais, true); if ($dup !== false) $obs = 'atenção: já existe "' . $dup . '" com o mesmo nome no GelarBR'; }
-    $out[] = ['login' => $login, 'nome' => $nome, 'perfil' => $perfil, 'sit' => $sit, 'obs' => $obs, 'marcado' => $sit === 'pode' && $obs === '',
+    $out[] = ['login' => $login, 'nome' => $nome, 'perfil' => $perfil, 'sit' => $sit, 'obs' => $obs, 'marcado' => $sit === 'senha' || ($sit === 'pode' && $obs === '' && !$geral),
               '_senha' => $senhaOk ? 'scrypt$' . $s['salt'] . '$' . $s['hash'] : ''];
   }
   return $out;
@@ -42,8 +43,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   $lock = fopen(GL_DADOS . '/usuarios.lock', 'c'); flock($lock, LOCK_EX);
   $all = gl_users(); $feitos = [];
   foreach (gl_candidatos() as $c) {
-    if ($c['sit'] !== 'pode' || !isset($esc[$c['login']]) || isset($all[$c['login']])) continue;
+    if (!isset($esc[$c['login']])) continue;
     $p = $esc[$c['login']]; if (!in_array($p, ['admin', 'vendas', 'executor'], true)) continue;
+    if ($c['sit'] === 'senha' && isset($all[$c['login']]) && !empty($all[$c['login']]['troca'])) {
+      $all[$c['login']]['senha'] = $c['_senha']; $all[$c['login']]['troca'] = false; $all[$c['login']]['perfil'] = $p;
+      $all[$c['login']]['sv'] = (int)($all[$c['login']]['sv'] ?? 0) + 1; $feitos[] = $c['login']; continue;
+    }
+    if ($c['sit'] !== 'pode' || isset($all[$c['login']])) continue;
     $all[$c['login']] = ['nome' => mb_substr($c['nome'], 0, 60), 'perfil' => $p, 'senha' => $c['_senha'], 'troca' => false, 'origem' => 'portal'];
     $feitos[] = $c['login'];
   }
@@ -66,12 +72,12 @@ button{border:0;border-radius:8px;padding:12px 16px;font-size:1rem;font-weight:7
 </style></head><body>
 <header><b>Trazer usuários do portal</b><a href="usuarios.php">&larr; Usuários</a></header>
 <main><p class="intro">Estas pessoas abriam o Orçamento Gelar pelo portal Connect. Marque quem deve ter login no GelarBR e escolha o perfil. Elas entram com o <b>mesmo usuário e a mesma senha</b> que usavam no portal.</p>
-<div id="lista"></div><div id="msg"></div><button id="go" type="button">Criar os logins marcados</button></main>
+<div id="lista"></div><div id="msg"></div><button id="go" type="button">Aplicar aos marcados</button></main>
 <script>
 var L=__LISTA__,P={executor:'Operação',vendas:'Administrativo',admin:'Administrador'};
 function $(i){return document.getElementById(i);}function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
 function render(){ if(!L.length){$('lista').innerHTML='<div class="card">Nenhum usuário do portal com acesso ao Orçamento Gelar.</div>';$('go').hidden=true;return;}
- $('lista').innerHTML=L.map(function(c,i){var pode=c.sit==='pode';return '<label class="card">'+(pode?'<input type="checkbox" data-i="'+i+'"'+(c.marcado?' checked':'')+'>':'')+'<div class="grow"><div class="nome">'+esc(c.nome)+'</div><div class="sub">usuário: '+esc(c.login)+'</div>'+(c.obs?'<div class="obs">'+esc(c.obs)+'</div>':'')+'</div>'+(pode?'<select data-p="'+i+'">'+Object.keys(P).map(function(k){return '<option value="'+k+'"'+(k===c.perfil?' selected':'')+'>'+P[k]+'</option>';}).join('')+'</select>':'')+'</label>';}).join('');
+ $('lista').innerHTML=L.map(function(c,i){var pode=c.sit==='pode'||c.sit==='senha';return '<label class="card">'+(pode?'<input type="checkbox" data-i="'+i+'"'+(c.marcado?' checked':'')+'>':'')+'<div class="grow"><div class="nome">'+esc(c.nome)+'</div><div class="sub">usuário: '+esc(c.login)+'</div>'+(c.obs?'<div class="obs">'+esc(c.obs)+'</div>':'')+'</div>'+(pode?'<select data-p="'+i+'">'+Object.keys(P).map(function(k){return '<option value="'+k+'"'+(k===c.perfil?' selected':'')+'>'+P[k]+'</option>';}).join('')+'</select>':'')+'</label>';}).join('');
  $('go').hidden=!L.some(function(c){return c.sit==='pode';}); }
 render();
 $('go').onclick=function(){var u={};document.querySelectorAll('[data-i]').forEach(function(cb){if(cb.checked){var i=+cb.dataset.i;u[L[i].login]=document.querySelector('[data-p="'+i+'"]').value;}});
