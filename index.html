@@ -1773,7 +1773,7 @@ const RH = {list:null, erro:""};
 async function rhApi(body){
   let r, j;
   try{ r = await fetch("api-recibos.php",{method:"POST",headers:{"Content-Type":"application/json"},credentials:"same-origin",body:JSON.stringify(body)}); }catch(_){ throw new Error("Sem conexão com o servidor. O recibo não foi registrado."); }
-  if(r.status===404) throw new Error("Histórico de recibos ainda não instalado no servidor. Peça ao administrador para abrir atualizar.php.");
+  if(r.status===404){ const e=new Error("Histórico de recibos ainda não instalado no servidor. Peça ao administrador para abrir atualizar.php."); e.semServidor=true; throw e; }
   try{ j = await r.json(); }catch(_){ throw new Error("Resposta inválida do servidor."); }
   if(!j.ok) throw new Error(j.erro||"Erro no servidor.");
   RH.list = j.recibos||[]; RH.erro=""; return j;
@@ -1838,11 +1838,18 @@ $("recPdf").addEventListener("click", async ()=>{
     if(RP.slice(1).some(p=>!(num(p.valor)>0))){ toast("Digite o valor de cada forma de pagamento.", true); return; } }
   const bt=$("recPdf"); if(bt.disabled) return; bt.disabled=true;
   let r;
-  try{ r = (await rhApi({acao:"criar", recibo:recDados()})).recibo; }catch(err){ bt.disabled=false; toast(err.message, true); return; }
+  let fora=false;
+  try{ r = (await rhApi({acao:"criar", recibo:recDados()})).recibo; }
+  catch(err){
+    // servidor ainda sem o histórico: gera o recibo do mesmo jeito, só não fica registrado
+    if(!err.semServidor){ bt.disabled=false; toast(err.message, true); return; }
+    r = Object.assign(recDados(), {no:"R"+quoteNo(), criadoEm:new Date().toISOString()}); fora=true;
+  }
   bt.disabled=false; await assinaturaPronta();
   buildRecibo(r).save("Recibo "+r.no+" - "+safeName(r.nome)+".pdf");
   if(REC_ORC){ const list=orcAll(), o=list.find(x=>x.id===REC_ORC); if(o){ (o.recibos=o.recibos||[]).push({no:r.no, valor:val, data:r.data, pag:r.pag}); orcPut(list); } }
-  orcRender(); rhRender(); toast("Recibo "+r.no+" gerado. Depois de enviar ao cliente, toque em Confirmar envio no histórico.");
+  orcRender(); rhRender();
+  toast(fora ? "Recibo "+r.no+" gerado. Ele não entrou no histórico porque o servidor ainda não foi atualizado." : "Recibo "+r.no+" gerado. Depois de enviar ao cliente, toque em Confirmar envio no histórico.", fora);
 });
 $("recData").value = todayISO();
 rpRender();
